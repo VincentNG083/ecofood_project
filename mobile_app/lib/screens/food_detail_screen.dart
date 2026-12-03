@@ -47,6 +47,17 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   String _stepKey(PreservationMethod method, PreservationStep step) =>
       '${widget.food.id}:${method.id}:${step.stepNumber}';
 
+
+  int _completedCount(PreservationMethod method) {
+    return method.steps
+        .where((step) => _completedStepKeys.contains(_stepKey(method, step)))
+        .length;
+  }
+
+  bool _isMethodComplete(PreservationMethod method) {
+    return method.steps.isNotEmpty &&
+       _completedCount(method) == method.steps.length;
+  }
   // Build the instruction text with clickable substitutes
   Widget _buildInstruction(PreservationStep step) {
     final substitutes =
@@ -328,6 +339,19 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
+
+          if (activeMethod != null) ...[
+            Text(
+              '${_completedCount(activeMethod)} / ${activeMethod.steps.length} bước hoàn thành',
+            ),
+            LinearProgressIndicator(
+              value: activeMethod.steps.isEmpty
+                  ? 0
+                  : _completedCount(activeMethod) / activeMethod.steps.length,
+            ),
+            const SizedBox(height: 12),
+          ],
+
           if (activeMethod == null || activeMethod.steps.isEmpty)
             const Text('Chưa có bước hướng dẫn chi tiết cho phương pháp này.')
           else
@@ -341,16 +365,23 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 isCompleted: _completedStepKeys.contains(key),
                 onChecked: (checked) {
                   final isCompleted = checked ?? false;
+                  final wasComplete = _isMethodComplete(activeMethod);
 
-                  setState(() {
-                    if (isCompleted) {
-                      _completedStepKeys.add(key);
-                    } else {
-                      _completedStepKeys.remove(key);
-                    }
-                  });
+                setState(() {
+                  if (isCompleted) {
+                    _completedStepKeys.add(key);
+                  } else {
+                    _completedStepKeys.remove(key);
+                  }
+                });
 
-                  unawaited(_checklist.setBool(key, isCompleted));
+                if (!wasComplete && _isMethodComplete(activeMethod)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Hoàn thành các bước bảo quản!')),
+                  );
+                }
+
+                unawaited(_checklist.setBool(key, isCompleted));
                 },
               );
             }),
