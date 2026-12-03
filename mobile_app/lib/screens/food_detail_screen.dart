@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../main.dart';
 import '../models/food_guide.dart';
 
@@ -13,6 +14,100 @@ class FoodDetailScreen extends StatefulWidget {
 
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
+
+  Widget _buildInstruction(PreservationStep step) {
+    final substitutes =
+        step.substitutes
+            .where((item) => item.material.trim().isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.material.length.compareTo(a.material.length));
+
+    if (substitutes.isEmpty) {
+      return Text(
+        step.instruction,
+        style: const TextStyle(fontSize: 14, height: 1.5),
+      );
+    }
+
+    final pattern = RegExp(
+      substitutes.map((item) => RegExp.escape(item.material)).join('|'),
+      caseSensitive: false,
+    );
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+
+    for (final match in pattern.allMatches(step.instruction)) {
+      if (match.start > cursor) {
+        spans.add(
+          TextSpan(text: step.instruction.substring(cursor, match.start)),
+        );
+      }
+
+      final matchedText = match.group(0)!;
+      final substitute = substitutes.firstWhere(
+        (item) => item.material.toLowerCase() == matchedText.toLowerCase(),
+      );
+
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: GestureDetector(
+            onTap: () => _showSubstitutes(substitute),
+            child: Text(
+              matchedText,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppTokens.primary,
+                decoration: TextDecoration.underline,
+                decorationStyle: TextDecorationStyle.dashed,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      cursor = match.end;
+    }
+
+    spans.add(TextSpan(text: step.instruction.substring(cursor)));
+
+    return Text.rich(
+      TextSpan(children: spans),
+      style: const TextStyle(fontSize: 14, height: 1.5),
+    );
+  }
+
+  void _showSubstitutes(MaterialSubstitute substitute) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Có thể thay "${substitute.material}" bằng:',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...substitute.alternatives.map(
+                (item) => ListTile(
+                  leading: const Icon(Icons.check_circle_outline),
+                  title: Text(item),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -29,8 +124,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final subtext = isDark ? AppTokens.darkSubtext : AppTokens.lightSubtext;
 
     final hasMethods = widget.food.methods.isNotEmpty;
-    final activeMethod =
-        hasMethods ? widget.food.methods[_selectedMethodIndex] : null;
+    final activeMethod = hasMethods
+        ? widget.food.methods[_selectedMethodIndex]
+        : null;
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.food.name)),
@@ -48,8 +144,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     color: AppTokens.tint(AppTokens.primary, 0.15),
-                    child: const Icon(Icons.restaurant_rounded,
-                        size: 56, color: AppTokens.primary),
+                    child: const Icon(
+                      Icons.restaurant_rounded,
+                      size: 56,
+                      color: AppTokens.primary,
+                    ),
                   ),
                 ),
               ),
@@ -61,12 +160,16 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 child: Text(
                   widget.food.name,
                   style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.w900),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: AppTokens.tint(AppTokens.primary, 0.15),
                   borderRadius: BorderRadius.circular(10),
@@ -114,8 +217,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                     fontWeight: FontWeight.w700,
                     color: selected ? Colors.white : null,
                   ),
-                  onSelected: (_) =>
-                      setState(() => _selectedMethodIndex = idx),
+                  onSelected: (_) => setState(() => _selectedMethodIndex = idx),
                 );
               }).toList(),
             ),
@@ -134,8 +236,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   ],
                 ),
                 borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                border:
-                    Border.all(color: AppTokens.tint(AppTokens.secondary, 0.4)),
+                border: Border.all(
+                  color: AppTokens.tint(AppTokens.secondary, 0.4),
+                ),
               ),
               child: Row(
                 children: [
@@ -145,8 +248,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       color: AppTokens.secondary,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(Icons.timer_outlined,
-                        color: Colors.white, size: 28),
+                    child: const Icon(
+                      Icons.timer_outlined,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -166,7 +272,9 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                         Text(
                           activeMethod.shelfLifeText,
                           style: const TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.w900),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                         Text(
                           'Vị trí: ${activeMethod.storageZone}',
@@ -197,8 +305,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     );
   }
 
-  Widget _buildStepCard(
-      PreservationStep step, Color surface, Color border) {
+  Widget _buildStepCard(PreservationStep step, Color surface, Color border) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -228,30 +335,37 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
               Text(
                 'Bước ${step.stepNumber}',
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: AppTokens.primaryDark),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: AppTokens.primaryDark,
+                ),
               ),
               const Spacer(),
               if (step.videoUrl != null && step.videoUrl!.isNotEmpty)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTokens.tint(AppTokens.danger, 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.play_circle_fill_rounded,
-                          size: 15, color: AppTokens.danger),
+                      Icon(
+                        Icons.play_circle_fill_rounded,
+                        size: 15,
+                        color: AppTokens.danger,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Có video',
                         style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppTokens.danger),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTokens.danger,
+                        ),
                       ),
                     ],
                   ),
@@ -259,10 +373,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            step.instruction,
-            style: const TextStyle(fontSize: 14, height: 1.5),
-          ),
+          _buildInstruction(step),
           if (step.imageUrl != null && step.imageUrl!.isNotEmpty) ...[
             const SizedBox(height: 12),
             ClipRRect(

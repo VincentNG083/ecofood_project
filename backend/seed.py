@@ -20,17 +20,51 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt (không rửa lại bằng nước lã nếu chưa nấu ngay).",
+                        instruction=(
+                            "Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt "
+                            "(không rửa lại bằng nước lã nếu chưa nấu ngay)."
+                        ),
                         image_url="https://images.unsplash.com/photo-1588168333986-5078d3ae3976?w=600",
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="khăn giấy sạch",
+                                alternatives=[
+                                    "khăn vải xô sạch vắt kiệt nước",
+                                    "để thịt trên rổ thưa cho ráo tự nhiên 5–10 phút",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh có nắp đậy kín khí.",
+                        instruction=(
+                            "Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh "
+                            "có nắp đậy kín khí."
+                        ),
                         image_url="https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=600",
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="màng bọc thực phẩm",
+                                alternatives=[
+                                    "túi zip khóa kéo ép hết khí",
+                                    "túi nilon sạch buộc chặt miệng",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="hộp thủy tinh",
+                                alternatives=[
+                                    "hộp nhựa thực phẩm PP5 có gioăng kín",
+                                    "bát sứ bọc kín miệng bằng túi nilon và dây thun",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=3,
-                        instruction="Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) và tách riêng khỏi rau ăn sống.",
+                        instruction=(
+                            "Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) "
+                            "và tách riêng khỏi rau ăn sống."
+                        ),
                     ),
                 ],
             ),
@@ -42,11 +76,33 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Cắt thịt thành từng phần vừa đủ cho 1 bữa ăn để tránh phải rã đông nhiều lần làm mất chất.",
+                        instruction=(
+                            "Cắt thịt thành từng phần vừa đủ cho 1 bữa ăn để tránh phải rã đông "
+                            "nhiều lần làm mất chất."
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Bọc kín bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài và ghi chú ngày cấp đông.",
+                        instruction=(
+                            "Bọc kín bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài "
+                            "và ghi chú ngày cấp đông."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="màng bọc thực phẩm",
+                                alternatives=[
+                                    "giấy nến gấp kín mép",
+                                    "túi nilon sạch quấn chặt từng phần",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="túi zip",
+                                alternatives=[
+                                    "túi nilon loại dày (dùng ống hút hút bớt khí trước khi buộc)",
+                                    "hộp nhựa chịu lạnh có nắp kín",
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -66,16 +122,42 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Nhặt bỏ lá vàng, lá sâu nhưng tuyệt đối KHÔNG rửa rau trước khi cho vào tủ lạnh để tránh đọng nước gây úng.",
+                        instruction=(
+                            "Nhặt bỏ lá vàng, lá sâu nhưng tuyệt đối KHÔNG rửa rau trước khi cho vào tủ lạnh "
+                            "để tránh đọng nước gây úng."
+                        ),
                         image_url="https://images.unsplash.com/photo-1518843875459-f738682238a6?w=600",
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Dùng giấy báo hoặc khăn giấy khô quấn quanh bó rau để hút ẩm dư thừa, sau đó cho vào túi nilon đục vài lỗ thoáng khí.",
+                        instruction=(
+                            "Dùng giấy báo hoặc khăn giấy khô quấn quanh bó rau để hút ẩm dư thừa, "
+                            "sau đó cho vào túi nilon đục vài lỗ thoáng khí."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="giấy báo",
+                                alternatives=[
+                                    "giấy A4 trắng không mực",
+                                    "túi giấy kraft đựng bánh mì",
+                                    "khăn vải cotton khô sạch",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="túi nilon",
+                                alternatives=[
+                                    "hộp đựng rau có khe thoáng",
+                                    "túi giấy sạch",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=3,
-                        instruction="Đặt nhẹ nhàng vào hộc đựng rau củ ở đáy tủ lạnh, tránh để vật nặng đè lên làm dập lá.",
+                        instruction=(
+                            "Đặt nhẹ nhàng vào hộc đựng rau củ ở đáy tủ lạnh, "
+                            "tránh để vật nặng đè lên làm dập lá."
+                        ),
                     ),
                 ],
             ),
@@ -95,12 +177,41 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Cắt bỏ phần cuống lá xanh sát đầu củ vì phần cuống sẽ hút ngược độ ẩm làm củ nhanh mềm héo.",
+                        instruction=(
+                            "Cắt bỏ phần cuống lá xanh sát đầu củ vì phần cuống sẽ hút ngược độ ẩm "
+                            "làm củ nhanh mềm héo."
+                        ),
                         image_url="https://images.unsplash.com/photo-1447175008436-054170c2e979?w=600",
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Lau sạch đất bám bằng khăn khô (không rửa nước), bọc từng củ bằng giấy ăn rồi cho vào túi zip để ngăn mát.",
+                        instruction=(
+                            "Lau sạch đất bám bằng khăn khô (không rửa nước), bọc từng củ bằng giấy ăn "
+                            "rồi cho vào túi zip để ngăn mát."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="khăn khô",
+                                alternatives=[
+                                    "giấy ăn dày",
+                                    "bàn chải mềm khô chải sạch đất",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="giấy ăn",
+                                alternatives=[
+                                    "giấy báo sạch",
+                                    "khăn xô mỏng khô",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="túi zip",
+                                alternatives=[
+                                    "túi nilon sạch buộc hờ miệng",
+                                    "hộp nhựa có nắp đậy",
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -112,11 +223,25 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Gọt vỏ, thái hạt lựu hoặc khoanh tròn rồi chần qua nước sôi 2 phút, vớt ngay vào tô nước đá lạnh.",
+                        instruction=(
+                            "Gọt vỏ, thái hạt lựu hoặc khoanh tròn rồi chần qua nước sôi 2 phút, "
+                            "vớt ngay vào tô nước đá lạnh."
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Để thật ráo nước, dàn đều vào túi zip ép hết khí và bảo quản trong ngăn đông.",
+                        instruction=(
+                            "Để thật ráo nước, dàn đều vào túi zip ép hết khí và bảo quản trong ngăn đông."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="túi zip",
+                                alternatives=[
+                                    "hộp nhựa chia ngăn có nắp đậy kín",
+                                    "túi nilon dày ép dẹp và buộc chặt",
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -136,16 +261,34 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Không rửa trứng bằng nước trước khi cất vì sẽ làm mất lớp màng bảo vệ tự nhiên chống vi khuẩn trên vỏ trứng.",
+                        instruction=(
+                            "Không rửa trứng bằng nước trước khi cất vì sẽ làm mất lớp màng bảo vệ tự nhiên "
+                            "chống vi khuẩn trên vỏ trứng."
+                        ),
                         image_url="https://images.unsplash.com/photo-1506976785307-8732e854ad03?w=600",
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Xếp trứng vào khay sao cho ĐẦU TO HƯỚNG LÊN TRÊN, đầu nhọn hướng xuống dưới để giữ túi khí ổn định.",
+                        instruction=(
+                            "Xếp trứng vào khay sao cho ĐẦU TO HƯỚNG LÊN TRÊN, đầu nhọn hướng xuống dưới "
+                            "để giữ túi khí ổn định."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="khay",
+                                alternatives=[
+                                    "vỉ giấy hoặc vỉ nhựa đi kèm lúc mua trứng",
+                                    "hộp nhựa sâu lòng lót khăn mềm hoặc giấy vụn ở đáy",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=3,
-                        instruction="Đặt khay trứng ở kệ giữa bên trong ngăn mát thay vì cánh cửa tủ để tránh sốc nhiệt khi đóng mở.",
+                        instruction=(
+                            "Đặt khay trứng ở kệ giữa bên trong ngăn mát thay vì cánh cửa tủ "
+                            "để tránh sốc nhiệt khi đóng mở."
+                        ),
                     ),
                 ],
             ),
@@ -165,11 +308,41 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Dùng khăn giấy thấm khô bề mặt miếng cá, bọc kín bằng màng bọc thực phẩm để tránh ám mùi sang thực phẩm khác.",
+                        instruction=(
+                            "Dùng khăn giấy thấm khô bề mặt miếng cá, bọc kín bằng màng bọc thực phẩm "
+                            "để tránh ám mùi sang thực phẩm khác."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="khăn giấy",
+                                alternatives=[
+                                    "khăn vải xô sạch thấm khô nhẹ nhàng",
+                                ],
+                            ),
+                            schemas.MaterialSubstitute(
+                                material="màng bọc thực phẩm",
+                                alternatives=[
+                                    "giấy nến gấp kín mép rồi cho vào hộp đậy nắp",
+                                    "túi zip khóa kín miệng",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát để giữ nhiệt độ luôn sát 0°C.",
+                        instruction=(
+                            "Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát "
+                            "để giữ nhiệt độ luôn sát 0°C."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="khay đá viên",
+                                alternatives=[
+                                    "túi gel giữ lạnh (đá khô tái sử dụng)",
+                                    "chai nước lọc nhỏ đã cấp đông đặt sát hộp cá",
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -181,11 +354,24 @@ REAL_FOOD_DATA = [
                 steps=[
                     schemas.PreservationStep(
                         step_number=1,
-                        instruction="Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không.",
+                        instruction=(
+                            "Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không."
+                        ),
+                        substitutes=[
+                            schemas.MaterialSubstitute(
+                                material="túi zip hút chân không",
+                                alternatives=[
+                                    "túi zip thường nhúng ngập nước để đẩy hết khí rồi kéo khóa",
+                                    "bọc thêm 1 lớp giấy bạc bên ngoài túi nilon buộc chặt",
+                                ],
+                            ),
+                        ],
                     ),
                     schemas.PreservationStep(
                         step_number=2,
-                        instruction="Khi dùng, chuyển cá xuống ngăn mát rã đông từ từ qua đêm trước khi chế biến.",
+                        instruction=(
+                            "Khi dùng, chuyển cá xuống ngăn mát rã đông từ từ qua đêm trước khi chế biến."
+                        ),
                     ),
                 ],
             ),

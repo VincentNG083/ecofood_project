@@ -3,20 +3,46 @@ class PreservationStep {
   final String instruction;
   final String? imageUrl;
   final String? videoUrl;
+  final List<MaterialSubstitute> substitutes;
 
   const PreservationStep({
     required this.stepNumber,
     required this.instruction,
     this.imageUrl,
     this.videoUrl,
+    this.substitutes = const [],
   });
 
   factory PreservationStep.fromJson(Map<String, dynamic> json) {
+    final rawSubstitutes =
+        (json['substitutes'] as List<dynamic>?) ?? const [];
+
     return PreservationStep(
       stepNumber: json['step_number'] ?? 1,
       instruction: json['instruction'] ?? '',
       imageUrl: json['image_url'],
       videoUrl: json['video_url'],
+      substitutes: rawSubstitutes
+          .map((item) =>
+              MaterialSubstitute.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class MaterialSubstitute {
+  final String material;
+  final List<String> alternatives;
+
+  const MaterialSubstitute({
+    required this.material,
+    required this.alternatives,
+  });
+
+  factory MaterialSubstitute.fromJson(Map<String, dynamic> json) {
+    return MaterialSubstitute(
+      material: json['material'] ?? '',
+      alternatives: List<String>.from(json['alternatives'] ?? const []),
     );
   }
 }

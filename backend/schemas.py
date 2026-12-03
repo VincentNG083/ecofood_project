@@ -1,14 +1,18 @@
 import json
 from typing import Any, List, Optional
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+
+class MaterialSubstitute(BaseModel):
+    material: str
+    alternatives: List[str] = Field(default_factory=list)
 
 class PreservationStep(BaseModel):
     step_number: int
     instruction: str
     image_url: Optional[str] = None
     video_url: Optional[str] = None
-
+    substitutes: List[MaterialSubstitute] = Field(default_factory=list)
 
 class PreservationMethodBase(BaseModel):
     method_label: str
