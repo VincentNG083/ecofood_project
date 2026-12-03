@@ -15,6 +15,13 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
 
+  //Checkbox và lưu trạng thái tạm thời vào màn hình
+  final Set<String> _CompletedStepsKeys = {};
+
+  String _stepKey(PreservationMethod method, PreservationStep step) =>
+      '${widget.food.id}:${method.id}:${step.stepNumber}';
+
+  // Build the instruction text with clickable substitutes
   Widget _buildInstruction(PreservationStep step) {
     final substitutes =
         step.substitutes
