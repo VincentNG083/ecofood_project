@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../main.dart';
 import '../models/food_guide.dart';
+
+import '../services/food_api_service.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   final FoodGuide food;
 
-  const FoodDetailScreen({super.key, required this.food});
+  final FoodApiService apiService;
+
+  const FoodDetailScreen({
+    super.key,
+    required this.food,
+    required this.apiService,
+  });
 
   @override
   State<FoodDetailScreen> createState() => _FoodDetailScreenState();
@@ -15,6 +27,78 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
 
+  //Checkbox và lưu trạng thái tạm thời vào màn hình
+  final Set<String> _completedStepKeys = {};
+
+  final SharedPreferencesAsync _checklist = SharedPreferencesAsync();
+
+  Future<void> _loadChecklist() async {
+    final savedKeys = <String>{};
+
+    for (final method in widget.food.methods) {
+      for (final step in method.steps) {
+        final key = _stepKey(method, step);
+        if ((await _checklist.getBool(key)) ?? false) {
+          savedKeys.add(key);
+        }
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _completedStepKeys
+        ..clear()
+        ..addAll(savedKeys);
+    });
+  }
+
+  String _stepKey(PreservationMethod method, PreservationStep step) =>
+      '${widget.food.id}:${method.id}:${step.stepNumber}';
+
+
+  int _completedCount(PreservationMethod method) {
+    return method.steps
+        .where((step) => _completedStepKeys.contains(_stepKey(method, step)))
+        .length;
+  }
+
+  bool _isMethodComplete(PreservationMethod method) {
+    return method.steps.isNotEmpty &&
+       _completedCount(method) == method.steps.length;
+  }
+
+  Future<void> _submitCompletion(PreservationMethod method) async {
+  if (widget.food.id <= 0 || method.id <= 0) return;
+
+  try {
+    final result = await widget.apiService.completeTask(
+      foodId: widget.food.id,
+      methodId: method.id,
+      completedStepNumbers: method.steps.map((step) => step.stepNumber).toList(),
+    );
+
+    if (!mounted) return;
+
+    final alreadyCompleted = result['already_completed'] == true;
+    final xpAwarded = (result['xp_awarded'] as num?)?.toInt() ?? 0;
+    final totalXp = (result['total_xp'] as num?)?.toInt() ?? 0;
+
+    final message = alreadyCompleted
+        ? 'Task này đã nhận điểm trước đó. Tổng XP: $totalXp'
+        : 'Hoàn thành! +$xpAwarded XP • Tổng: $totalXp XP';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  } on Exception catch (error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Không gửi được kết quả: $error')),
+    );
+  }
+}
+
+  // Build the instruction text with clickable substitutes
   Widget _buildInstruction(PreservationStep step) {
     final substitutes =
         step.substitutes
@@ -114,6 +198,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     super.initState();
     final defaultIdx = widget.food.methods.indexWhere((m) => m.isDefault);
     _selectedMethodIndex = defaultIdx >= 0 ? defaultIdx : 0;
+    unawaited(_loadChecklist());
   }
 
   @override
@@ -294,18 +379,62 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
+
+          if (activeMethod != null) ...[
+            Text(
+              '${_completedCount(activeMethod)} / ${activeMethod.steps.length} bước hoàn thành',
+            ),
+            LinearProgressIndicator(
+              value: activeMethod.steps.isEmpty
+                  ? 0
+                  : _completedCount(activeMethod) / activeMethod.steps.length,
+            ),
+            const SizedBox(height: 12),
+          ],
+
           if (activeMethod == null || activeMethod.steps.isEmpty)
             const Text('Chưa có bước hướng dẫn chi tiết cho phương pháp này.')
           else
-            ...activeMethod.steps.map(
-              (step) => _buildStepCard(step, surface, border),
-            ),
+            ...activeMethod.steps.map((step) {
+              final key = _stepKey(activeMethod, step);
+
+              return _buildStepCard(
+                step,
+                surface,
+                border,
+                isCompleted: _completedStepKeys.contains(key),
+                onChecked: (checked) {
+                  final isCompleted = checked ?? false;
+                  final wasComplete = _isMethodComplete(activeMethod);
+
+                  setState(() {
+                    if (isCompleted) {
+                      _completedStepKeys.add(key);
+                    } else {
+                      _completedStepKeys.remove(key);
+                    }
+                  });
+
+                  unawaited(_checklist.setBool(key, isCompleted));
+
+                  if (!wasComplete && _isMethodComplete(activeMethod)) {
+                    unawaited(_submitCompletion(activeMethod));
+                  }
+                },
+              );
+            }),
         ],
       ),
     );
   }
 
-  Widget _buildStepCard(PreservationStep step, Color surface, Color border) {
+  Widget _buildStepCard(
+    PreservationStep step,
+    Color surface,
+    Color border, {
+    required bool isCompleted,
+    required ValueChanged<bool?> onChecked,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -373,7 +502,14 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          _buildInstruction(step),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(value: isCompleted, onChanged: onChecked),
+              const SizedBox(width: 8),
+              Expanded(child: _buildInstruction(step)),
+            ],
+          ),
           if (step.imageUrl != null && step.imageUrl!.isNotEmpty) ...[
             const SizedBox(height: 12),
             ClipRRect(

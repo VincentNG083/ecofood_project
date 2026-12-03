@@ -76,3 +76,15 @@ class FoodResponse(FoodBase):
     methods: List[PreservationMethodResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+class TaskCompletionRequest(BaseModel):
+    device_id: str = Field(min_length=16, max_length=64)
+    food_id: int = Field(gt=0)
+    method_id: int = Field(gt=0)
+    completed_step_numbers: List[int] = Field(min_length=1)
+
+
+class TaskCompletionResponse(BaseModel):
+    xp_awarded: int
+    total_xp: int
+    already_completed: bool
