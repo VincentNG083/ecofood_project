@@ -1,8 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/food_guide.dart';
+
+import 'dart:math' as math;
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 class FoodApiService extends ChangeNotifier {
   String _baseUrl = 'http://127.0.0.1:8000';
@@ -22,13 +28,61 @@ class FoodApiService extends ChangeNotifier {
   bool get isConnected => _isConnected;
   String? get errorMessage => _errorMessage;
 
+  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+
+  Future<String> getOrCreateDeviceId() async {
+    const key = 'ecofood_guest_device_id';
+    final saved = await _preferences.getString(key);
+    if (saved != null && saved.length >= 16) return saved;
+
+    final bytes = List<int>.generate(
+      16,
+      (_) => math.Random.secure().nextInt(256),
+    );
+    final deviceId = base64UrlEncode(bytes).replaceAll('=', '');
+    await _preferences.setString(key, deviceId);
+    return deviceId;
+  }
+
+  Future<Map<String, dynamic>> completeTask({
+    required int foodId,
+    required int methodId,
+    required List<int> completedStepNumbers,
+  }) async {
+    final deviceId = await getOrCreateDeviceId();
+    final response = await http
+        .post(
+          Uri.parse('$_baseUrl/users/complete-task'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'device_id': deviceId,
+            'food_id': foodId,
+            'method_id': methodId,
+            'completed_step_numbers': completedStepNumbers,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
+    final body = utf8.decode(response.bodyBytes);
+    if (response.statusCode != 200) {
+      throw Exception('Lỗi hoàn thành task (${response.statusCode}): $body');
+    }
+
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Response hoàn thành task không hợp lệ');
+    }
+    return decoded;
+  }
+
   FoodApiService() {
     fetchFoods();
   }
 
   void toggleDarkMode() {
-    _themeMode =
-        _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    _themeMode = _themeMode == ThemeMode.light
+        ? ThemeMode.dark
+        : ThemeMode.light;
     notifyListeners();
   }
 
@@ -54,8 +108,8 @@ class FoodApiService extends ChangeNotifier {
         params['category'] = category;
       }
 
-      final uri =
-          Uri.parse('$_baseUrl/foods/').replace(queryParameters: params);
+      final uri = Uri.parse('$_baseUrl/foods/')
+          .replace(queryParameters: params);
       final res = await http.get(uri).timeout(const Duration(seconds: 5));
 
       if (res.statusCode == 200) {
@@ -126,8 +180,7 @@ class FoodApiService extends ChangeNotifier {
             ),
             PreservationStep(
               stepNumber: 2,
-              instruction:
-                  'Cho vào hộp kín hoặc túi zip ép bớt không khí trước khi đặt vào ngăn mát.',
+              instruction: 'Cho vào hộp kín hoặc túi zip ép bớt không khí trước khi đặt vào ngăn mát.',
             ),
           ],
         ),
@@ -156,10 +209,9 @@ class FoodApiService extends ChangeNotifier {
       for (final n in names) {
         final foodName = n.toString();
         final guide = await resolveFoodGuide(foodName);
-        results.add(DetectedFoodItem(
-          detectedName: foodName,
-          matchedGuide: guide,
-        ));
+        results.add(
+          DetectedFoodItem(detectedName: foodName, matchedGuide: guide),
+        );
       }
       return results;
     } else {

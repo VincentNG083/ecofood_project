@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
@@ -39,8 +41,10 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Chỉnh sửa tên thực phẩm',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        title: const Text(
+          'Chỉnh sửa tên thực phẩm',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,8 +78,9 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               final newName = ctrl.text.trim();
               Navigator.pop(dialogCtx);
               if (newName.isNotEmpty) {
-                final resolved =
-                    await widget.apiService.resolveFoodGuide(newName);
+                final resolved = await widget.apiService.resolveFoodGuide(
+                  newName,
+                );
                 if (!mounted) return;
                 setState(() {
                   _items[index].detectedName = newName;
@@ -95,8 +100,10 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Thêm món bị nhận diện sót',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        title: const Text(
+          'Thêm món bị nhận diện sót',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -119,14 +126,15 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               final name = ctrl.text.trim();
               Navigator.pop(dialogCtx);
               if (name.isNotEmpty) {
-                final resolved =
-                    await widget.apiService.resolveFoodGuide(name);
+                final resolved = await widget.apiService.resolveFoodGuide(name);
                 if (!mounted) return;
                 setState(() {
-                  _items.add(DetectedFoodItem(
-                    detectedName: name,
-                    matchedGuide: resolved,
-                  ));
+                  _items.add(
+                    DetectedFoodItem(
+                      detectedName: name,
+                      matchedGuide: resolved,
+                    ),
+                  );
                 });
               }
             },
@@ -150,8 +158,10 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
           IconButton(
             tooltip: 'Thêm món bị sót',
             onPressed: _addManualItemDialog,
-            icon: const Icon(Icons.add_circle_outline_rounded,
-                color: AppTokens.primary),
+            icon: const Icon(
+              Icons.add_circle_outline_rounded,
+              color: AppTokens.primary,
+            ),
           ),
         ],
       ),
@@ -177,8 +187,11 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
             ),
             child: const Row(
               children: [
-                Icon(Icons.touch_app_rounded,
-                    color: AppTokens.secondary, size: 20),
+                Icon(
+                  Icons.touch_app_rounded,
+                  color: AppTokens.secondary,
+                  size: 20,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -195,7 +208,8 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                    'AI không tìm thấy thực phẩm nào trong ảnh. Hãy thử chụp lại rõ nét hơn.'),
+                  'AI không tìm thấy thực phẩm nào trong ảnh. Hãy thử chụp lại rõ nét hơn.',
+                ),
               ),
             )
           else
@@ -220,7 +234,10 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => FoodDetailScreen(food: guide),
+                              builder: (_) => FoodDetailScreen(
+                                food: guide,
+                                apiService: widget.apiService,
+                              ),
                             ),
                           );
                         },
@@ -232,10 +249,14 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                         Row(
                           children: [
                             CircleAvatar(
-                              backgroundColor:
-                                  AppTokens.tint(AppTokens.primary, 0.15),
-                              child: const Icon(Icons.restaurant_menu_rounded,
-                                  color: AppTokens.primary),
+                              backgroundColor: AppTokens.tint(
+                                AppTokens.primary,
+                                0.15,
+                              ),
+                              child: const Icon(
+                                Icons.restaurant_menu_rounded,
+                                color: AppTokens.primary,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -245,27 +266,36 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                                   Text(
                                     item.detectedName,
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 16),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 16,
+                                    ),
                                   ),
                                   Text(
                                     guide?.category ?? 'Thực phẩm',
                                     style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey),
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
                               tooltip: 'Sửa tên nếu nhận diện sai',
-                              icon: const Icon(Icons.edit_outlined,
-                                  color: AppTokens.warning, size: 20),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: AppTokens.warning,
+                                size: 20,
+                              ),
                               onPressed: () => _editItemDialog(idx),
                             ),
                             IconButton(
                               tooltip: 'Xóa khỏi danh sách',
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  color: Colors.grey, size: 20),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.grey,
+                                size: 20,
+                              ),
                               onPressed: () =>
                                   setState(() => _items.removeAt(idx)),
                             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
@@ -44,8 +45,10 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Cấu hình địa chỉ Server',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        title: const Text(
+          'Cấu hình địa chỉ Server',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,11 +107,9 @@ class _HomeScreenState extends State<HomeScreen> {
       animation: widget.apiService,
       builder: (context, _) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final surface =
-            isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
+        final surface = isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
         final border = isDark ? AppTokens.darkBorder : AppTokens.lightBorder;
-        final subtext =
-            isDark ? AppTokens.darkSubtext : AppTokens.lightSubtext;
+        final subtext = isDark ? AppTokens.darkSubtext : AppTokens.lightSubtext;
 
         return Scaffold(
           appBar: AppBar(
@@ -120,8 +121,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: AppTokens.tint(AppTokens.primary, 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.eco_rounded,
-                      color: AppTokens.primary, size: 22),
+                  child: const Icon(
+                    Icons.eco_rounded,
+                    color: AppTokens.primary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 const Text('ECOFOOD'),
@@ -136,9 +140,9 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 tooltip: 'Đổi giao diện Sáng/Tối',
                 onPressed: widget.apiService.toggleDarkMode,
-                icon: Icon(isDark
-                    ? Icons.light_mode_rounded
-                    : Icons.dark_mode_outlined),
+                icon: Icon(
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_outlined,
+                ),
               ),
             ],
           ),
@@ -148,8 +152,10 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: widget.apiService.isConnected
                         ? AppTokens.tint(AppTokens.primary, 0.12)
@@ -171,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           widget.apiService.isConnected
                               ? 'Đã kết nối Server (${widget.apiService.baseUrl}) • ${widget.apiService.foods.length} món'
                               : (widget.apiService.errorMessage ??
-                                  'Đang kết nối Server...'),
+                                    'Đang kết nối Server...'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -207,9 +213,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   controller: _searchCtrl,
                   onChanged: (_) => _onFilterChanged(),
                   decoration: InputDecoration(
-                    hintText: 'Tìm nhanh thực phẩm (VD: thịt ba chỉ, rau muống...)',
-                    prefixIcon: const Icon(Icons.search_rounded,
-                        color: AppTokens.primary),
+                    hintText:
+                        'Tìm nhanh thực phẩm (VD: thịt ba chỉ, rau muống...)',
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppTokens.primary,
+                    ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear_rounded, size: 20),
@@ -235,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: Icons.camera_alt_rounded,
                         gradient: const [
                           AppTokens.primary,
-                          AppTokens.primaryDark
+                          AppTokens.primaryDark,
                         ],
                         onTap: () => _openScanner(isReceiptMode: false),
                       ),
@@ -248,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: Icons.receipt_long_rounded,
                         gradient: const [
                           AppTokens.secondary,
-                          Color(0xFF0284C7)
+                          Color(0xFF0284C7),
                         ],
                         onTap: () => _openScanner(isReceiptMode: true),
                       ),
@@ -274,8 +283,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       selected: isSelected,
                       selectedColor: AppTokens.tint(AppTokens.primary, 0.2),
                       labelStyle: TextStyle(
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isSelected ? AppTokens.primaryDark : null,
                       ),
                       onSelected: (_) {
@@ -292,34 +302,39 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: widget.apiService.isLoading
                     ? const Center(
-                        child:
-                            CircularProgressIndicator(color: AppTokens.primary))
+                        child: CircularProgressIndicator(
+                          color: AppTokens.primary,
+                        ),
+                      )
                     : widget.apiService.foods.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                widget.apiService.isConnected
-                                    ? 'Không tìm thấy thực phẩm phù hợp trong cơ sở dữ liệu.'
-                                    : 'Chưa kết nối được Server. Hãy khởi chạy FastAPI và bấm "Thử lại".',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: subtext),
-                              ),
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: () async => _onFilterChanged(),
-                            child: ListView.builder(
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                              itemCount: widget.apiService.foods.length,
-                              itemBuilder: (context, idx) {
-                                final food = widget.apiService.foods[idx];
-                                return _buildFoodCard(
-                                    food, surface, border, subtext);
-                              },
-                            ),
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            widget.apiService.isConnected
+                                ? 'Không tìm thấy thực phẩm phù hợp trong cơ sở dữ liệu.'
+                                : 'Chưa kết nối được Server. Hãy khởi chạy FastAPI và bấm "Thử lại".',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: subtext),
                           ),
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: () async => _onFilterChanged(),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                          itemCount: widget.apiService.foods.length,
+                          itemBuilder: (context, idx) {
+                            final food = widget.apiService.foods[idx];
+                            return _buildFoodCard(
+                              food,
+                              surface,
+                              border,
+                              subtext,
+                            );
+                          },
+                        ),
+                      ),
               ),
             ],
           ),
@@ -387,7 +402,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFoodCard(
-      FoodGuide food, Color surface, Color border, Color subtext) {
+    FoodGuide food,
+    Color surface,
+    Color border,
+    Color subtext,
+  ) {
     final defaultMethod = food.defaultMethod;
 
     return InkWell(
@@ -395,7 +414,8 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => FoodDetailScreen(food: food),
+            builder: (_) =>
+                FoodDetailScreen(food: food, apiService: widget.apiService),
           ),
         );
       },
@@ -421,12 +441,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         food.thumbnailUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Icon(
-                            Icons.restaurant_rounded,
-                            color: AppTokens.primary,
-                            size: 30),
+                          Icons.restaurant_rounded,
+                          color: AppTokens.primary,
+                          size: 30,
+                        ),
                       )
-                    : const Icon(Icons.restaurant_rounded,
-                        color: AppTokens.primary, size: 30),
+                    : const Icon(
+                        Icons.restaurant_rounded,
+                        color: AppTokens.primary,
+                        size: 30,
+                      ),
               ),
             ),
             const SizedBox(width: 14),
@@ -440,12 +464,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           food.name,
                           style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 16),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: AppTokens.tint(AppTokens.primary, 0.12),
                           borderRadius: BorderRadius.circular(8),
@@ -465,8 +493,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (defaultMethod != null)
                     Row(
                       children: [
-                        const Icon(Icons.ac_unit_rounded,
-                            size: 14, color: AppTokens.secondary),
+                        const Icon(
+                          Icons.ac_unit_rounded,
+                          size: 14,
+                          color: AppTokens.secondary,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(

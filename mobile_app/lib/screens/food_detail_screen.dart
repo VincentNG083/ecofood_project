@@ -7,10 +7,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../main.dart';
 import '../models/food_guide.dart';
 
+import '../services/food_api_service.dart';
+
 class FoodDetailScreen extends StatefulWidget {
   final FoodGuide food;
 
-  const FoodDetailScreen({super.key, required this.food});
+  final FoodApiService apiService;
+
+  const FoodDetailScreen({
+    super.key,
+    required this.food,
+    required this.apiService,
+  });
 
   @override
   State<FoodDetailScreen> createState() => _FoodDetailScreenState();
@@ -58,6 +66,38 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     return method.steps.isNotEmpty &&
        _completedCount(method) == method.steps.length;
   }
+
+  Future<void> _submitCompletion(PreservationMethod method) async {
+  if (widget.food.id <= 0 || method.id <= 0) return;
+
+  try {
+    final result = await widget.apiService.completeTask(
+      foodId: widget.food.id,
+      methodId: method.id,
+      completedStepNumbers: method.steps.map((step) => step.stepNumber).toList(),
+    );
+
+    if (!mounted) return;
+
+    final alreadyCompleted = result['already_completed'] == true;
+    final xpAwarded = (result['xp_awarded'] as num?)?.toInt() ?? 0;
+    final totalXp = (result['total_xp'] as num?)?.toInt() ?? 0;
+
+    final message = alreadyCompleted
+        ? 'Task này đã nhận điểm trước đó. Tổng XP: $totalXp'
+        : 'Hoàn thành! +$xpAwarded XP • Tổng: $totalXp XP';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  } on Exception catch (error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Không gửi được kết quả: $error')),
+    );
+  }
+}
+
   // Build the instruction text with clickable substitutes
   Widget _buildInstruction(PreservationStep step) {
     final substitutes =
@@ -367,21 +407,19 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   final isCompleted = checked ?? false;
                   final wasComplete = _isMethodComplete(activeMethod);
 
-                setState(() {
-                  if (isCompleted) {
-                    _completedStepKeys.add(key);
-                  } else {
-                    _completedStepKeys.remove(key);
+                  setState(() {
+                    if (isCompleted) {
+                      _completedStepKeys.add(key);
+                    } else {
+                      _completedStepKeys.remove(key);
+                    }
+                  });
+
+                  unawaited(_checklist.setBool(key, isCompleted));
+
+                  if (!wasComplete && _isMethodComplete(activeMethod)) {
+                    unawaited(_submitCompletion(activeMethod));
                   }
-                });
-
-                if (!wasComplete && _isMethodComplete(activeMethod)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Hoàn thành các bước bảo quản!')),
-                  );
-                }
-
-                unawaited(_checklist.setBool(key, isCompleted));
                 },
               );
             }),
