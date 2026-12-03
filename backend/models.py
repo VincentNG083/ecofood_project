@@ -1,5 +1,16 @@
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from database import Base
 
 
@@ -31,3 +42,29 @@ class PreservationMethod(Base):
     steps_json = Column(Text, nullable=False)           # JSON list các bước + ảnh/video
 
     food = relationship("Food", back_populates="methods")
+
+class TaskCompletion(Base):
+    __tablename__ = "task_completions"
+    __table_args__ = (
+        UniqueConstraint(
+            "device_id",
+            "food_id",
+            "method_id",
+            name="uq_task_completion_device_food_method",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    device_id = Column(String(64), nullable=False)
+    food_id = Column(Integer, ForeignKey("foods.id"), nullable=False)
+    method_id = Column(
+        Integer,
+        ForeignKey("preservation_methods.id"),
+        nullable=False,
+    )
+    xp_awarded = Column(Integer, nullable=False)
+    completed_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )

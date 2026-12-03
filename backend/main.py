@@ -12,6 +12,10 @@ import schemas
 from ai_vision import analyze_food_image
 from database import engine, get_db
 
+import json
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="ECOFOOD API", version="2.1.0")
@@ -55,6 +59,84 @@ def get_food(food_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Không tìm thấy thực phẩm")
     return food
 
+
+XP_PER_COMPLETION = 5
+
+
+def _total_xp(db: Session, device_id: str) -> int:
+    total = (
+        db.query(func.coalesce(func.sum(models.TaskCompletion.xp_awarded), 0))
+        .filter(models.TaskCompletion.device_id == device_id)
+        .scalar()
+    )
+    return int(total or 0)
+
+
+@app.post(
+    "/users/complete-task",
+    response_model=schemas.TaskCompletionResponse,
+)
+def complete_task(
+    request: schemas.TaskCompletionRequest,
+    db: Session = Depends(get_db),
+):
+    method = (
+        db.query(models.PreservationMethod)
+        .filter(
+            models.PreservationMethod.id == request.method_id,
+            models.PreservationMethod.food_id == request.food_id,
+        )
+        .first()
+    )
+    if method is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phương pháp")
+
+    expected_steps = {
+        int(step["step_number"])
+        for step in json.loads(method.steps_json or "[]")
+    }
+    submitted_steps = request.completed_step_numbers
+
+    if (
+        len(set(submitted_steps)) != len(submitted_steps)
+        or set(submitted_steps) != expected_steps
+    ):
+        raise HTTPException(status_code=400, detail="Chưa hoàn thành đủ các bước")
+
+    filters = {
+        "device_id": request.device_id,
+        "food_id": request.food_id,
+        "method_id": request.method_id,
+    }
+
+    existing = db.query(models.TaskCompletion).filter_by(**filters).first()
+    if existing:
+        return schemas.TaskCompletionResponse(
+            xp_awarded=0,
+            total_xp=_total_xp(db, request.device_id),
+            already_completed=True,
+        )
+
+    db.add(models.TaskCompletion(**filters, xp_awarded=XP_PER_COMPLETION))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(models.TaskCompletion).filter_by(**filters).first()
+        if existing is None:
+            raise
+
+        return schemas.TaskCompletionResponse(
+            xp_awarded=0,
+            total_xp=_total_xp(db, request.device_id),
+            already_completed=True,
+        )
+
+    return schemas.TaskCompletionResponse(
+        xp_awarded=XP_PER_COMPLETION,
+        total_xp=_total_xp(db, request.device_id),
+        already_completed=False,
+    )
 
 @app.post("/detect-table")
 async def detect_table_foods(
