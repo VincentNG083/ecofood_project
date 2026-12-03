@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../main.dart';
 import '../models/food_guide.dart';
 
@@ -16,7 +20,29 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
 
   //Checkbox và lưu trạng thái tạm thời vào màn hình
-  final Set<String> _CompletedStepsKeys = {};
+  final Set<String> _completedStepKeys = {};
+
+  final SharedPreferencesAsync _checklist = SharedPreferencesAsync();
+
+  Future<void> _loadChecklist() async {
+    final savedKeys = <String>{};
+
+    for (final method in widget.food.methods) {
+      for (final step in method.steps) {
+        final key = _stepKey(method, step);
+        if ((await _checklist.getBool(key)) ?? false) {
+          savedKeys.add(key);
+        }
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _completedStepKeys
+        ..clear()
+        ..addAll(savedKeys);
+    });
+  }
 
   String _stepKey(PreservationMethod method, PreservationStep step) =>
       '${widget.food.id}:${method.id}:${step.stepNumber}';
@@ -121,6 +147,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     super.initState();
     final defaultIdx = widget.food.methods.indexWhere((m) => m.isDefault);
     _selectedMethodIndex = defaultIdx >= 0 ? defaultIdx : 0;
+    unawaited(_loadChecklist());
   }
 
   @override
@@ -304,15 +331,41 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
           if (activeMethod == null || activeMethod.steps.isEmpty)
             const Text('Chưa có bước hướng dẫn chi tiết cho phương pháp này.')
           else
-            ...activeMethod.steps.map(
-              (step) => _buildStepCard(step, surface, border),
-            ),
+            ...activeMethod.steps.map((step) {
+              final key = _stepKey(activeMethod, step);
+
+              return _buildStepCard(
+                step,
+                surface,
+                border,
+                isCompleted: _completedStepKeys.contains(key),
+                onChecked: (checked) {
+                  final isCompleted = checked ?? false;
+
+                  setState(() {
+                    if (isCompleted) {
+                      _completedStepKeys.add(key);
+                    } else {
+                      _completedStepKeys.remove(key);
+                    }
+                  });
+
+                  unawaited(_checklist.setBool(key, isCompleted));
+                },
+              );
+            }),
         ],
       ),
     );
   }
 
-  Widget _buildStepCard(PreservationStep step, Color surface, Color border) {
+  Widget _buildStepCard(
+    PreservationStep step,
+    Color surface,
+    Color border, {
+    required bool isCompleted,
+    required ValueChanged<bool?> onChecked,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -380,7 +433,14 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          _buildInstruction(step),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(value: isCompleted, onChanged: onChecked),
+              const SizedBox(width: 8),
+              Expanded(child: _buildInstruction(step)),
+            ],
+          ),
           if (step.imageUrl != null && step.imageUrl!.isNotEmpty) ...[
             const SizedBox(height: 12),
             ClipRRect(
