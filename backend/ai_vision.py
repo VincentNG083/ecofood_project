@@ -18,22 +18,6 @@ def analyze_food_image(
     known_foods: List[str],
     is_receipt: bool = False,
 ) -> List[str]:
-    # Dòng này sẽ tự động lấy đúng mã key bạn đã dán trong tệp .env
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("Server chưa cấu hình biến môi trường GEMINI_API_KEY")
-
-
-class DetectedFoodResponse(BaseModel):
-    items: List[str]
-
-
-def analyze_food_image(
-    image_bytes: bytes,
-    mime_type: str,
-    known_foods: List[str],
-    is_receipt: bool = False,
-) -> List[str]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Server chưa cấu hình biến môi trường GEMINI_API_KEY")

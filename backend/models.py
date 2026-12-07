@@ -1,5 +1,3 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import relationship
 from sqlalchemy import (
     Boolean,
     Column,
@@ -11,6 +9,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.orm import relationship
 from database import Base
 
 
@@ -42,6 +41,7 @@ class PreservationMethod(Base):
     steps_json = Column(Text, nullable=False)           # JSON list các bước + ảnh/video
 
     food = relationship("Food", back_populates="methods")
+
 
 class TaskCompletion(Base):
     __tablename__ = "task_completions"

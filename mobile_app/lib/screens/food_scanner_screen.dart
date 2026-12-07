@@ -1,6 +1,7 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../main.dart';
 import '../services/food_api_service.dart';
 import 'detected_foods_screen.dart';
@@ -32,6 +33,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
     if (file == null) return;
 
     final bytes = await file.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _imageBytes = bytes;
       _isAnalyzing = true;
@@ -69,15 +71,16 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
-    final border = isDark ? AppTokens.darkBorder : AppTokens.lightBorder;
+    final accent =
+        widget.isReceiptMode ? AppTokens.secondary : AppTokens.primary;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isReceiptMode
-            ? 'Chụp hóa đơn mua hàng'
-            : 'Chụp bàn thực phẩm'),
+        title: Text(
+          widget.isReceiptMode
+              ? 'Quét hóa đơn siêu thị'
+              : 'Chụp bàn thực phẩm',
+        ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -86,19 +89,18 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTokens.tint(AppTokens.primary, 0.12),
+                color: AppTokens.tint(accent, 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.tips_and_updates_outlined,
-                      color: AppTokens.primaryDark),
+                  Icon(Icons.tips_and_updates_outlined, color: accent),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       widget.isReceiptMode
-                          ? 'Đặt hóa đơn phẳng, đủ sáng để Gemini AI trích xuất danh sách thực phẩm.'
-                          : 'Bày các thực phẩm cần bảo quản lên bàn, giữ camera bao quát toàn bộ các món.',
+                          ? 'Đặt hóa đơn phẳng, đủ sáng để Gemini AI lọc ra các nguyên liệu nấu ăn.'
+                          : 'Bày các thực phẩm vừa đi chợ lên bàn, giữ camera bao quát toàn bộ các món.',
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -110,17 +112,18 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: surface,
+                  color: AppTokens.cardOf(context),
                   borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-                  border: Border.all(color: border, width: 1.5),
+                  border:
+                      Border.all(color: AppTokens.borderOf(context), width: 1.5),
                 ),
                 child: _isAnalyzing
-                    ? const Column(
+                    ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          CircularProgressIndicator(color: AppTokens.primary),
-                          SizedBox(height: 14),
-                          Text(
+                          CircularProgressIndicator(color: accent),
+                          const SizedBox(height: 14),
+                          const Text(
                             'Gemini Vision AI đang phân tích hình ảnh...',
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
@@ -130,23 +133,34 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                         ? ClipRRect(
                             borderRadius:
                                 BorderRadius.circular(AppTokens.radiusLg),
-                            child: Image.memory(_imageBytes!,
-                                fit: BoxFit.contain),
+                            child: Image.memory(
+                              _imageBytes!,
+                              fit: BoxFit.contain,
+                            ),
                           )
                         : Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                widget.isReceiptMode
-                                    ? Icons.receipt_long_rounded
-                                    : Icons.dining_rounded,
-                                size: 64,
-                                color: AppTokens.primary,
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: AppTokens.tint(accent, 0.12),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  widget.isReceiptMode
+                                      ? Icons.receipt_long_rounded
+                                      : Icons.dining_rounded,
+                                  size: 52,
+                                  color: accent,
+                                ),
                               ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Chọn chụp trực tiếp bằng Camera hoặc tải ảnh từ máy',
-                                style: TextStyle(color: Colors.grey),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Chọn chụp bằng Camera hoặc tải ảnh từ máy',
+                                style: TextStyle(
+                                  color: AppTokens.subtextOf(context),
+                                ),
                               ),
                             ],
                           ),
@@ -158,7 +172,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTokens.primary,
+                      backgroundColor: accent,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
@@ -169,8 +183,10 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                         ? null
                         : () => _pickAndAnalyze(ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_rounded),
-                    label: const Text('Mở Camera',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text(
+                      'Mở Camera',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -186,8 +202,10 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                         ? null
                         : () => _pickAndAnalyze(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('Chọn ảnh có sẵn',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text(
+                      'Chọn ảnh',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
