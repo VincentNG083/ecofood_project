@@ -1,3 +1,7 @@
+import json
+
+from sqlalchemy.orm import Session
+
 import crud
 import models
 import schemas
@@ -380,11 +384,52 @@ REAL_FOOD_DATA = [
 ]
 
 
+def _backfill_substitutes(db: Session) -> None:
+    for food_in in REAL_FOOD_DATA:
+        food = db.query(models.Food).filter(models.Food.name == food_in.name).first()
+        if food is None:
+            continue
+
+        for method_in in food_in.methods:
+            method = (
+                db.query(models.PreservationMethod)
+                .filter(
+                    models.PreservationMethod.food_id == food.id,
+                    models.PreservationMethod.method_label == method_in.method_label,
+                )
+                .first()
+            )
+            if method is None:
+                continue
+
+            stored_steps = json.loads(method.steps_json or "[]")
+            source_steps = {step.step_number: step for step in method_in.steps}
+            method_changed = False
+            for stored_step in stored_steps:
+                source_step = source_steps.get(stored_step.get("step_number"))
+                if (
+                    source_step is None
+                    or stored_step.get("substitutes")
+                    or not source_step.substitutes
+                ):
+                    continue
+                stored_step["substitutes"] = [
+                    substitute.model_dump() for substitute in source_step.substitutes
+                ]
+                method_changed = True
+
+            if method_changed:
+                method.steps_json = json.dumps(stored_steps, ensure_ascii=False)
+
+    db.commit()
+
+
 def run_seed():
     db = SessionLocal()
     try:
         if db.query(models.Food).count() > 0:
-            print("Database đã có dữ liệu. Bỏ qua bước nạp mẫu.")
+            _backfill_substitutes(db)
+            print("Database đã có dữ liệu. Đã bổ sung substitutes còn thiếu.")
             return
         for item in REAL_FOOD_DATA:
             crud.create_food_with_methods(db=db, food_in=item)

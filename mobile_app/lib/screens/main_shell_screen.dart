@@ -19,7 +19,7 @@ class MainShellScreen extends StatefulWidget {
 }
 
 class _MainShellScreenState extends State<MainShellScreen> {
-  int _currentIndex = 0;
+  int _currentIndex = 2; //mở cẩm nang đầu tiên, vì nó là tab chính.
 
   @override
   Widget build(BuildContext context) {
