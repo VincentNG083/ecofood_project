@@ -1,10 +1,10 @@
 import 'dart:typed_data';
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
+import '../widgets/food_illustration.dart';
 import 'food_detail_screen.dart';
 
 class DetectedFoodsScreen extends StatefulWidget {
@@ -34,35 +34,26 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
     _items = List.from(widget.detectedItems);
   }
 
+  int get _selectedCount => _items.where((i) => i.selectedForPantry).length;
+
   void _editItemDialog(int index) {
     final current = _items[index];
     final ctrl = TextEditingController(text: current.detectedName);
 
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text(
           'Chỉnh sửa tên thực phẩm',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Nhập lại tên đúng nếu AI nhận diện chưa chính xác:',
-              style: TextStyle(fontSize: 12.5, color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Tên thực phẩm đúng',
-                prefixIcon: Icon(Icons.edit_outlined),
-              ),
-            ),
-          ],
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Tên thực phẩm đúng',
+            prefixIcon: Icon(Icons.edit_outlined),
+          ),
         ),
         actions: [
           TextButton(
@@ -78,9 +69,8 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               final newName = ctrl.text.trim();
               Navigator.pop(dialogCtx);
               if (newName.isNotEmpty) {
-                final resolved = await widget.apiService.resolveFoodGuide(
-                  newName,
-                );
+                final resolved =
+                    await widget.apiService.resolveFoodGuide(newName);
                 if (!mounted) return;
                 setState(() {
                   _items[index].detectedName = newName;
@@ -97,7 +87,7 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
 
   void _addManualItemDialog() {
     final ctrl = TextEditingController();
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text(
@@ -145,15 +135,25 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
     );
   }
 
+  Future<void> _saveSelectedToPantry() async {
+    if (_selectedCount == 0) return;
+    final count = _selectedCount;
+    await widget.apiService.addMultipleDetectedToPantry(_items);
+    if (!mounted) return;
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppTokens.primary,
+        content: Text('✓ Đã lưu $count món vào Kho tủ để theo dõi hạn dùng!'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
-    final border = isDark ? AppTokens.darkBorder : AppTokens.lightBorder;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text('Kết quả nhận diện (${_items.length} món)'),
+        title: Text('Nhận diện (${_items.length} món)'),
         actions: [
           IconButton(
             tooltip: 'Thêm món bị sót',
@@ -165,19 +165,45 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: _items.isEmpty
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTokens.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                    ),
+                  ),
+                  onPressed: _selectedCount == 0 ? null : _saveSelectedToPantry,
+                  icon: const Icon(Icons.kitchen_rounded),
+                  label: Text(
+                    'Lưu $_selectedCount món vào Kho tủ',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         children: [
           if (widget.capturedImage != null) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(AppTokens.radiusMd),
               child: SizedBox(
-                height: 155,
+                height: 150,
                 width: double.infinity,
                 child: Image.memory(widget.capturedImage!, fit: BoxFit.cover),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
           ],
           Container(
             padding: const EdgeInsets.all(12),
@@ -195,20 +221,21 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Bấm vào từng món để xem hướng dẫn bảo quản, hoặc bấm nút bút chì (✏️) để sửa nếu AI nhận diện sai.',
+                    'Chạm vào món để xem cách bảo quản ngay, hoặc bấm "Lưu vào Kho tủ" để theo dõi hạn dùng.',
                     style: TextStyle(fontSize: 12.5),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (_items.isEmpty)
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'AI không tìm thấy thực phẩm nào trong ảnh. Hãy thử chụp lại rõ nét hơn.',
+                  textAlign: TextAlign.center,
                 ),
               ),
             )
@@ -222,9 +249,9 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: surface,
+                  color: AppTokens.cardOf(context),
                   borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                  border: Border.all(color: border),
+                  border: Border.all(color: AppTokens.borderOf(context)),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppTokens.radiusMd),
@@ -242,23 +269,28 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                           );
                         },
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(13),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              backgroundColor: AppTokens.tint(
-                                AppTokens.primary,
-                                0.15,
-                              ),
-                              child: const Icon(
-                                Icons.restaurant_menu_rounded,
-                                color: AppTokens.primary,
-                              ),
+                            Checkbox(
+                              value: item.selectedForPantry,
+                              activeColor: AppTokens.primary,
+                              onChanged: (val) {
+                                setState(() {
+                                  item.selectedForPantry = val ?? true;
+                                });
+                              },
                             ),
-                            const SizedBox(width: 12),
+                            FoodArtworkAvatar(
+                              foodName: item.detectedName,
+                              category: guide?.category ?? 'Thực phẩm',
+                              size: 44,
+                              borderRadius: 12,
+                            ),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,21 +299,21 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                                     item.detectedName,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 16,
+                                      fontSize: 15.5,
                                     ),
                                   ),
                                   Text(
                                     guide?.category ?? 'Thực phẩm',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey,
+                                      color: AppTokens.subtextOf(context),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Sửa tên nếu nhận diện sai',
+                              tooltip: 'Sửa tên',
                               icon: const Icon(
                                 Icons.edit_outlined,
                                 color: AppTokens.warning,
@@ -290,10 +322,10 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                               onPressed: () => _editItemDialog(idx),
                             ),
                             IconButton(
-                              tooltip: 'Xóa khỏi danh sách',
-                              icon: const Icon(
+                              tooltip: 'Xóa',
+                              icon: Icon(
                                 Icons.delete_outline_rounded,
-                                color: Colors.grey,
+                                color: AppTokens.subtextOf(context),
                                 size: 20,
                               ),
                               onPressed: () =>
@@ -302,23 +334,26 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                           ],
                         ),
                         if (defaultMethod != null) ...[
-                          const Divider(height: 18),
+                          const Divider(height: 16),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                '⏱ ${defaultMethod.storageZone}: ${defaultMethod.shelfLifeText}',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTokens.primaryDark,
+                              Expanded(
+                                child: Text(
+                                  '⏱ ${defaultMethod.storageZone}: ${defaultMethod.shelfLifeText}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTokens.primary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const Text(
-                                'Xem cách bảo quản →',
+                                'Xem chi tiết →',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   color: AppTokens.primary,
                                 ),
                               ),

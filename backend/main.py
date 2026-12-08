@@ -1,9 +1,12 @@
+import json
 import os
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import crud
@@ -12,13 +15,9 @@ import schemas
 from ai_vision import analyze_food_image
 from database import engine, get_db
 
-import json
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
-
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="ECOFOOD API", version="2.1.0")
+app = FastAPI(title="ECOFOOD API", version="2.2.0")
 
 # Phục vụ ảnh minh họa lưu cục bộ trong thư mục backend/static/images/
 os.makedirs("static/images", exist_ok=True)
@@ -35,7 +34,7 @@ app.add_middleware(
 
 @app.get("/")
 def health_check():
-    return {"status": "ok", "app": "ECOFOOD", "version": "2.1.0"}
+    return {"status": "ok", "app": "ECOFOOD", "version": "2.2.0"}
 
 
 @app.post("/foods/", response_model=schemas.FoodResponse, status_code=201)
@@ -70,6 +69,20 @@ def _total_xp(db: Session, device_id: str) -> int:
         .scalar()
     )
     return int(total or 0)
+
+
+@app.get("/users/xp/{device_id}")
+def get_user_xp(device_id: str, db: Session = Depends(get_db)):
+    completed_count = (
+        db.query(func.count(models.TaskCompletion.id))
+        .filter(models.TaskCompletion.device_id == device_id)
+        .scalar()
+    )
+    return {
+        "device_id": device_id,
+        "total_xp": _total_xp(db, device_id),
+        "completed_tasks": int(completed_count or 0),
+    }
 
 
 @app.post(
@@ -137,6 +150,7 @@ def complete_task(
         total_xp=_total_xp(db, request.device_id),
         already_completed=False,
     )
+
 
 @app.post("/detect-table")
 async def detect_table_foods(
