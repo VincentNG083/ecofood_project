@@ -168,19 +168,25 @@ class _PantryScreenState extends State<PantryScreen> {
 
             // Tiêu đề danh sách
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _selectedZone == null
-                      ? 'Thực phẩm đang bảo quản (${items.length})'
-                      : '${_selectedZone!.label} (${items.length})',
-                  style: const TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
+                Expanded(
+                  child: Text(
+                    _selectedZone == null
+                        ? 'Thực phẩm đang bảo quản (${items.length})'
+                        : '${_selectedZone!.label} (${items.length})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   'Ưu tiên sắp hết hạn',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: AppTokens.subtextOf(context),

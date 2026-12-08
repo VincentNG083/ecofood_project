@@ -113,6 +113,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        scrollable: true,
         title: const Text(
           'Kết nối Backend FastAPI',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
