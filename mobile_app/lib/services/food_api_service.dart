@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:http_parser/http_parser.dart';
+
 import '../models/food_guide.dart';
 import '../models/pantry_item.dart';
 
@@ -385,7 +387,12 @@ class FoodApiService extends ChangeNotifier {
     final endpoint = isReceiptMode ? '/ocr/scan' : '/detect-table';
     final req = http.MultipartRequest('POST', Uri.parse('$_baseUrl$endpoint'));
     req.files.add(
-      http.MultipartFile.fromBytes('file', imageBytes, filename: 'capture.jpg'),
+      http.MultipartFile.fromBytes(
+        'file',
+        imageBytes,
+        filename: 'capture.jpg',
+        contentType: MediaType('image', 'jpeg'),
+      ),
     );
 
     final streamed = await req.send().timeout(const Duration(seconds: 25));

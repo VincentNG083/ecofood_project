@@ -160,9 +160,13 @@ async def detect_table_foods(
     image_bytes = await file.read()
     known_foods = [f.name for f in db.query(models.Food).all()]
     try:
+        mime_type = file.content_type or "image/jpeg"
+        if mime_type not in ("image/jpeg", "image/png", "image/webp"):
+            mime_type = "image/jpeg"
+
         items = analyze_food_image(
             image_bytes=image_bytes,
-            mime_type=file.content_type or "image/jpeg",
+            mime_type=mime_type,
             known_foods=known_foods,
             is_receipt=False,
         )
@@ -179,11 +183,15 @@ async def scan_receipt_foods(
     image_bytes = await file.read()
     known_foods = [f.name for f in db.query(models.Food).all()]
     try:
+        mime_type = file.content_type or "image/jpeg"
+        if mime_type not in ("image/jpeg", "image/png", "image/webp"):
+            mime_type = "image/jpeg"
+
         items = analyze_food_image(
             image_bytes=image_bytes,
-            mime_type=file.content_type or "image/jpeg",
+            mime_type=mime_type,
             known_foods=known_foods,
-            is_receipt=True,
+            is_receipt=False,
         )
         return {"items": items}
     except Exception as e:
