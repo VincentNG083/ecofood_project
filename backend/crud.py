@@ -26,6 +26,10 @@ def create_food_with_methods(db: Session, food_in: schemas.FoodCreate) -> models
         aliases=food_in.aliases,
         category=food_in.category,
         thumbnail_url=food_in.thumbnail_url,
+        spoilage_signs_json=json.dumps(
+            food_in.spoilage_signs,
+            ensure_ascii=False,
+        ),
     )
     db.add(db_food)
     db.flush()  # Lấy db_food.id trước khi commit
@@ -36,6 +40,9 @@ def create_food_with_methods(db: Session, food_in: schemas.FoodCreate) -> models
             method_label=m.method_label,
             storage_zone=m.storage_zone,
             shelf_life_text=m.shelf_life_text,
+            min_hours=m.min_hours,
+            max_hours=m.max_hours,
+            source_reference=m.source_reference,
             is_default=m.is_default,
             steps_json=json.dumps([step.model_dump() for step in m.steps], ensure_ascii=False),
         )

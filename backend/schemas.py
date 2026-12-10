@@ -3,6 +3,16 @@ from typing import Any, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+def _parse_json_string_list(value: Any, field_name: str) -> List[str]:
+    if isinstance(value, str):
+        value = json.loads(value or "[]")
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(f"{field_name} must be a JSON list of strings")
+    return value
+
+
 class MaterialSubstitute(BaseModel):
     material: str
     alternatives: List[str] = Field(default_factory=list)
@@ -18,8 +28,17 @@ class PreservationMethodBase(BaseModel):
     method_label: str
     storage_zone: str
     shelf_life_text: str
+    min_hours: int = Field(ge=0)
+    max_hours: int = Field(gt=0)
+    source_reference: Optional[str] = None
     is_default: bool = False
     steps: List[PreservationStep]
+
+    @model_validator(mode="after")
+    def validate_hour_range(self) -> "PreservationMethodBase":
+        if self.min_hours > self.max_hours:
+            raise ValueError("min_hours cannot be greater than max_hours")
+        return self
 
 
 class PreservationMethodCreate(PreservationMethodBase):
@@ -45,6 +64,9 @@ class PreservationMethodResponse(PreservationMethodBase):
                 "method_label": data.method_label,
                 "storage_zone": data.storage_zone,
                 "shelf_life_text": data.shelf_life_text,
+                "min_hours": data.min_hours,
+                "max_hours": data.max_hours,
+                "source_reference": data.source_reference,
                 "is_default": data.is_default,
                 "steps": steps_parsed,
             }
@@ -65,6 +87,7 @@ class FoodBase(BaseModel):
     aliases: Optional[str] = None
     category: str
     thumbnail_url: Optional[str] = None
+    spoilage_signs: List[str] = Field(default_factory=list)
 
 
 class FoodCreate(FoodBase):
@@ -76,6 +99,33 @@ class FoodResponse(FoodBase):
     methods: List[PreservationMethodResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_spoilage_signs_from_db(cls, data: Any) -> Any:
+        if hasattr(data, "spoilage_signs_json"):
+            return {
+                "id": data.id,
+                "name": data.name,
+                "aliases": data.aliases,
+                "category": data.category,
+                "thumbnail_url": data.thumbnail_url,
+                "spoilage_signs": _parse_json_string_list(
+                    data.spoilage_signs_json,
+                    "spoilage_signs",
+                ),
+                "methods": data.methods,
+            }
+        if isinstance(data, dict) and "spoilage_signs_json" in data:
+            data = {
+                **data,
+                "spoilage_signs": _parse_json_string_list(
+                    data["spoilage_signs_json"],
+                    "spoilage_signs",
+                ),
+            }
+        return data
+
 
 class TaskCompletionRequest(BaseModel):
     device_id: str = Field(min_length=16, max_length=64)

@@ -3,11 +3,13 @@ import json
 from sqlalchemy.orm import Session
 
 import crud
+import migrations
 import models
 import schemas
 from database import SessionLocal, engine
 
 models.Base.metadata.create_all(bind=engine)
+migrations.upgrade_legacy_schema(engine)
 
 REAL_FOOD_DATA = [
     schemas.FoodCreate(
@@ -15,11 +17,20 @@ REAL_FOOD_DATA = [
         aliases="thịt ba rọi, thịt lợn, pork belly",
         category="Thịt cá",
         thumbnail_url="https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=500",
+        spoilage_signs=[
+            "Bề mặt nhớt hoặc dính bất thường",
+            "Rỉ dịch đục",
+            "Mùi chua hoặc mùi lạ",
+            "Màu xám tái hoặc xanh bất thường",
+        ],
         methods=[
             schemas.PreservationMethodCreate(
                 method_label="Ngăn mát (ngắn ngày)",
                 storage_zone="Ngăn mát (0°C - 4°C)",
                 shelf_life_text="1 - 2 ngày",
+                min_hours=24,
+                max_hours=48,
+                source_reference="USDA FoodKeeper",
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -76,6 +87,9 @@ REAL_FOOD_DATA = [
                 method_label="Ngăn đông (dài ngày)",
                 storage_zone="Ngăn đông (-18°C)",
                 shelf_life_text="30 - 45 ngày",
+                min_hours=720,
+                max_hours=1080,
+                source_reference="USDA FoodKeeper",
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -117,11 +131,20 @@ REAL_FOOD_DATA = [
         aliases="rau muống nước, rau muống hạt, water spinach",
         category="Rau củ",
         thumbnail_url="https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500",
+        spoilage_signs=[
+            "Lá nhớt hoặc mềm nhũn",
+            "Lá vàng úa hoặc thâm đen lan rộng",
+            "Mùi chua hoặc mùi thối",
+            "Có đốm mốc",
+        ],
         methods=[
             schemas.PreservationMethodCreate(
                 method_label="Ngăn mát bọc giấy hút ẩm",
                 storage_zone="Ngăn mát rau củ (5°C - 8°C)",
                 shelf_life_text="3 - 4 ngày",
+                min_hours=72,
+                max_hours=96,
+                source_reference="USDA FoodKeeper",
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -172,11 +195,20 @@ REAL_FOOD_DATA = [
         aliases="củ cải đỏ, carrot",
         category="Rau củ",
         thumbnail_url="https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=500",
+        spoilage_signs=[
+            "Củ mềm nhũn hoặc nhớt",
+            "Có đốm mốc hoặc vùng thâm lan rộng",
+            "Mùi chua hoặc mùi lạ",
+            "Củ teo nhăn bất thường",
+        ],
         methods=[
             schemas.PreservationMethodCreate(
                 method_label="Ngăn mát (cắt cuống)",
                 storage_zone="Ngăn mát (2°C - 5°C)",
                 shelf_life_text="2 - 3 tuần",
+                min_hours=336,
+                max_hours=504,
+                source_reference="USDA FoodKeeper",
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -223,6 +255,9 @@ REAL_FOOD_DATA = [
                 method_label="Ngăn đông (chần sơ)",
                 storage_zone="Ngăn đông (-18°C)",
                 shelf_life_text="3 - 6 tháng",
+                min_hours=2160,
+                max_hours=4320,
+                source_reference="USDA FoodKeeper",
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -256,11 +291,20 @@ REAL_FOOD_DATA = [
         aliases="trứng gà, trứng vịt, egg",
         category="Sữa & Trứng",
         thumbnail_url="https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=500",
+        spoilage_signs=[
+            "Vỏ trứng nứt hoặc rò rỉ",
+            "Lòng trắng hoặc lòng đỏ đổi màu bất thường",
+            "Có mùi hôi hoặc mùi lạ sau khi đập trứng",
+            "Có vết mốc hoặc chất bẩn bất thường trên vỏ",
+        ],
         methods=[
             schemas.PreservationMethodCreate(
                 method_label="Ngăn mát (đầu to hướng lên)",
                 storage_zone="Ngăn mát (3°C - 5°C)",
                 shelf_life_text="3 - 4 tuần",
+                min_hours=504,
+                max_hours=672,
+                source_reference="USDA FoodKeeper",
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -303,11 +347,20 @@ REAL_FOOD_DATA = [
         aliases="cá hồi, salmon",
         category="Thịt cá",
         thumbnail_url="https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=500",
+        spoilage_signs=[
+            "Thịt cá nhớt hoặc dính bất thường",
+            "Mùi chua, khai hoặc mùi lạ",
+            "Thịt cá đổi màu xám đục bất thường",
+            "Thịt bở nhũn, không còn săn chắc",
+        ],
         methods=[
             schemas.PreservationMethodCreate(
                 method_label="Ngăn mát (dùng trong ngày)",
                 storage_zone="Ngăn đông mềm / Ngăn mát sâu (0°C - 2°C)",
                 shelf_life_text="1 - 2 ngày",
+                min_hours=24,
+                max_hours=48,
+                source_reference="USDA FoodKeeper",
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -354,6 +407,9 @@ REAL_FOOD_DATA = [
                 method_label="Ngăn đông (hút chân không)",
                 storage_zone="Ngăn đông (-18°C)",
                 shelf_life_text="2 - 3 tháng",
+                min_hours=1440,
+                max_hours=2160,
+                source_reference="USDA FoodKeeper",
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -384,12 +440,16 @@ REAL_FOOD_DATA = [
 ]
 
 
-def _backfill_substitutes(db: Session) -> None:
+def _backfill_seed_data(db: Session) -> None:
     for food_in in REAL_FOOD_DATA:
         food = db.query(models.Food).filter(models.Food.name == food_in.name).first()
         if food is None:
             continue
 
+        food.spoilage_signs_json = json.dumps(
+            food_in.spoilage_signs,
+            ensure_ascii=False,
+        )
         for method_in in food_in.methods:
             method = (
                 db.query(models.PreservationMethod)
@@ -402,6 +462,9 @@ def _backfill_substitutes(db: Session) -> None:
             if method is None:
                 continue
 
+            method.min_hours = method_in.min_hours
+            method.max_hours = method_in.max_hours
+            method.source_reference = method_in.source_reference
             stored_steps = json.loads(method.steps_json or "[]")
             source_steps = {step.step_number: step for step in method_in.steps}
             method_changed = False
@@ -428,8 +491,8 @@ def run_seed():
     db = SessionLocal()
     try:
         if db.query(models.Food).count() > 0:
-            _backfill_substitutes(db)
-            print("Database đã có dữ liệu. Đã bổ sung substitutes còn thiếu.")
+            _backfill_seed_data(db)
+            print("Database đã có dữ liệu. Đã cập nhật dữ liệu mẫu và substitutes.")
             return
         for item in REAL_FOOD_DATA:
             crud.create_food_with_methods(db=db, food_in=item)

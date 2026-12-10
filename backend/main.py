@@ -10,12 +10,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import crud
+import migrations
 import models
 import schemas
 from ai_vision import analyze_food_image
 from database import engine, get_db
 
 models.Base.metadata.create_all(bind=engine)
+migrations.upgrade_legacy_schema(engine)
 
 app = FastAPI(title="ECOFOOD API", version="2.2.0")
 
