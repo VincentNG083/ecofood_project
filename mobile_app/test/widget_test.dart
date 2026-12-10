@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_app/models/food_guide.dart';
 import 'package:mobile_app/models/pantry_item.dart';
 import 'package:mobile_app/screens/calendar_screen.dart';
+import 'package:mobile_app/screens/detected_foods_screen.dart';
 import 'package:mobile_app/services/food_api_service.dart';
 import 'package:mobile_app/widgets/storage_triage_sheet.dart';
 
@@ -17,7 +18,77 @@ class _CalendarFakeApiService extends Fake implements FoodApiService {
   List<PantryItem> get activePantryItems => items;
 }
 
+class _BatchExpiryFakeApiService extends Fake implements FoodApiService {
+  List<DetectedFoodItem>? submittedItems;
+
+  @override
+  List<PantryItem> get allPantryItems => const [];
+
+  @override
+  Future<List<PantryAddResult>> addMultipleDetectedToPantry(
+    List<DetectedFoodItem> detectedItems, {
+    required InitialFoodCondition initialCondition,
+  }) async {
+    submittedItems = detectedItems
+        .where((item) => item.selectedForPantry)
+        .toList();
+    return [];
+  }
+}
+
 void main() {
+  testWidgets('Scanned foods keep separate package expiry dates', (
+    WidgetTester tester,
+  ) async {
+    final apiService = _BatchExpiryFakeApiService();
+    final firstExpiry = DateTime(2026, 12, 21);
+    final secondExpiry = DateTime(2027, 1, 5);
+    final detectedItems = [
+      DetectedFoodItem(detectedName: 'Thịt heo', packageExpiry: firstExpiry),
+      DetectedFoodItem(detectedName: 'Sữa tươi', packageExpiry: secondExpiry),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => DetectedFoodsScreen(
+                    apiService: apiService,
+                    isReceiptMode: true,
+                    detectedItems: detectedItems,
+                  ),
+                ),
+              ),
+              child: const Text('Open detected foods'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open detected foods'));
+    await tester.pumpAndSettle();
+    expect(find.text('HSD bao bì: 21/12/2026'), findsOneWidget);
+    expect(find.text('HSD bao bì: 05/01/2027'), findsOneWidget);
+
+    await tester.tap(find.text('Lưu 2 món vào Kho tủ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quét/Nhập HSD trên bao bì'), findsNothing);
+    await tester.tap(find.text('Mới mua / Còn lạnh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+
+    expect(
+      apiService.submittedItems!.map((item) => item.packageExpiry).toList(),
+      [firstExpiry, secondExpiry],
+    );
+  });
+
   testWidgets('Calendar item tile has a Material ink surface', (
     WidgetTester tester,
   ) async {

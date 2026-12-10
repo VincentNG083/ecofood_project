@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../main.dart';
@@ -37,6 +38,20 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
 
   int get _selectedCount => _items.where((i) => i.selectedForPantry).length;
 
+  Future<void> _selectPackageExpiry(int index) async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _items[index].packageExpiry ?? today,
+      firstDate: DateTime(today.year - 2),
+      lastDate: DateTime(today.year + 10),
+      helpText: 'HSD in trên bao bì',
+    );
+    if (selected != null && mounted) {
+      setState(() => _items[index].packageExpiry = selected);
+    }
+  }
+
   void _editItemDialog(int index) {
     final current = _items[index];
     final ctrl = TextEditingController(text: current.detectedName);
@@ -70,8 +85,9 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
               final newName = ctrl.text.trim();
               Navigator.pop(dialogCtx);
               if (newName.isNotEmpty) {
-                final resolved =
-                    await widget.apiService.resolveFoodGuide(newName);
+                final resolved = await widget.apiService.resolveFoodGuide(
+                  newName,
+                );
                 if (!mounted) return;
                 setState(() {
                   _items[index].detectedName = newName;
@@ -357,6 +373,38 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                             ],
                           ),
                         ],
+                        const Divider(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.packageExpiry == null
+                                    ? 'HSD bao bì: Chưa nhập'
+                                    : 'HSD bao bì: ${_formatPackageExpiry(item.packageExpiry!)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTokens.subtextOf(context),
+                                ),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _selectPackageExpiry(idx),
+                              icon: const Icon(Icons.event_outlined, size: 17),
+                              label: Text(
+                                item.packageExpiry == null
+                                    ? 'Nhập HSD'
+                                    : 'Sửa HSD',
+                              ),
+                            ),
+                            if (item.packageExpiry != null)
+                              IconButton(
+                                tooltip: 'Xóa HSD',
+                                onPressed: () =>
+                                    setState(() => item.packageExpiry = null),
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -368,3 +416,7 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
     );
   }
 }
+
+String _formatPackageExpiry(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/'
+    '${date.month.toString().padLeft(2, '0')}/${date.year}';

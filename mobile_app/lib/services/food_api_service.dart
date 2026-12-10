@@ -652,7 +652,6 @@ class FoodApiService extends ChangeNotifier {
   Future<List<PantryAddResult>> addMultipleDetectedToPantry(
     List<DetectedFoodItem> detectedItems, {
     required InitialFoodCondition initialCondition,
-    DateTime? packageExpiry,
   }) async {
     final results = <PantryAddResult>[];
     for (final d in detectedItems) {
@@ -663,7 +662,7 @@ class FoodApiService extends ChangeNotifier {
         await addFoodToPantry(
           guide,
           initialCondition: initialCondition,
-          packageExpiry: packageExpiry,
+          packageExpiry: d.packageExpiry,
         ),
       );
     }

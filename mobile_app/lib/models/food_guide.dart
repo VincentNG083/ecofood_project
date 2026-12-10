@@ -163,10 +163,12 @@ class DetectedFoodItem {
   String detectedName;
   FoodGuide? matchedGuide;
   bool selectedForPantry;
+  DateTime? packageExpiry;
 
   DetectedFoodItem({
     required this.detectedName,
     this.matchedGuide,
     this.selectedForPantry = true,
+    this.packageExpiry,
   });
 }

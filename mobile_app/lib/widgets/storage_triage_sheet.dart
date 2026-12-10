@@ -64,7 +64,10 @@ Future<bool> triageAndSaveDetectedFoods(
   required FoodApiService apiService,
   required List<DetectedFoodItem> detectedItems,
 }) async {
-  final selection = await showQuickConditionTriage(context);
+  final selection = await showQuickConditionTriage(
+    context,
+    includePackageExpiry: false,
+  );
   if (selection == null || !context.mounted) return false;
 
   try {
@@ -74,7 +77,6 @@ Future<bool> triageAndSaveDetectedFoods(
     final results = await apiService.addMultipleDetectedToPantry(
       detectedItems,
       initialCondition: selection.condition,
-      packageExpiry: selection.packageExpiry,
     );
     if (!context.mounted) return false;
     final selectedItems = detectedItems
@@ -90,7 +92,7 @@ Future<bool> triageAndSaveDetectedFoods(
           food: food,
           apiService: apiService,
           method: food.defaultMethod,
-          packageExpiry: selection.packageExpiry,
+          packageExpiry: selectedItems[index].packageExpiry,
           spoilageSigns: result.spoilageSigns,
           initialCondition: selection.condition,
         );
@@ -115,8 +117,9 @@ Future<bool> triageAndSaveDetectedFoods(
 }
 
 Future<QuickConditionSelection?> showQuickConditionTriage(
-  BuildContext context,
-) {
+  BuildContext context, {
+  bool includePackageExpiry = true,
+}) {
   InitialFoodCondition? selectedCondition;
   DateTime? packageExpiry;
 
@@ -192,32 +195,34 @@ Future<QuickConditionSelection?> showQuickConditionTriage(
                             setState(() => selectedCondition = option.$1),
                       ),
                     ),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final today = DateTime.now();
-                      final selected = await showDatePicker(
-                        context: context,
-                        initialDate: packageExpiry ?? today,
-                        firstDate: DateTime(today.year - 2),
-                        lastDate: DateTime(today.year + 10),
-                        helpText: 'HSD in trên bao bì',
-                      );
-                      if (selected != null) {
-                        setState(() => packageExpiry = selected);
-                      }
-                    },
-                    icon: const Icon(Icons.event_outlined),
-                    label: Text(
-                      packageExpiry == null
-                          ? 'Quét/Nhập HSD trên bao bì'
-                          : 'HSD: ${_formatDate(packageExpiry!)}',
+                  if (includePackageExpiry) ...[
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final today = DateTime.now();
+                        final selected = await showDatePicker(
+                          context: context,
+                          initialDate: packageExpiry ?? today,
+                          firstDate: DateTime(today.year - 2),
+                          lastDate: DateTime(today.year + 10),
+                          helpText: 'HSD in trên bao bì',
+                        );
+                        if (selected != null) {
+                          setState(() => packageExpiry = selected);
+                        }
+                      },
+                      icon: const Icon(Icons.event_outlined),
+                      label: Text(
+                        packageExpiry == null
+                            ? 'Quét/Nhập HSD trên bao bì'
+                            : 'HSD: ${_formatDate(packageExpiry!)}',
+                      ),
                     ),
-                  ),
-                  if (packageExpiry != null)
-                    TextButton(
-                      onPressed: () => setState(() => packageExpiry = null),
-                      child: const Text('Xóa HSD đã chọn'),
-                    ),
+                    if (packageExpiry != null)
+                      TextButton(
+                        onPressed: () => setState(() => packageExpiry = null),
+                        child: const Text('Xóa HSD đã chọn'),
+                      ),
+                  ],
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
