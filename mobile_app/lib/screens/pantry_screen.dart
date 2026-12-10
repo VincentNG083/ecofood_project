@@ -305,6 +305,9 @@ class _PantryScreenState extends State<PantryScreen> {
 
   void _scheduleSensoryChecks(List<PantryItem> items) {
     for (final item in items) {
+      if (item.initialCondition == InitialFoodCondition.overnightOut) {
+        continue;
+      }
       if (_promptedSensoryChecks.add(item.uid)) {
         _pendingSensoryChecks.add(item);
       }

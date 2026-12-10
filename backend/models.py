@@ -30,6 +30,12 @@ class Food(Base):
         default="[]",
         server_default=text("'[]'"),
     )
+    overnight_out_policy = Column(
+        String(24),
+        nullable=False,
+        default="check_storage",
+        server_default=text("'check_storage'"),
+    )
 
     methods = relationship(
         "PreservationMethod",

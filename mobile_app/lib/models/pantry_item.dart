@@ -192,6 +192,10 @@ class PantryItem {
 
   String get remainingBadgeText {
     final d = daysRemaining;
+    if (initialCondition == InitialFoodCondition.overnightOut &&
+        priorityAlert) {
+      return 'Dùng trong hôm nay';
+    }
     if (d < 0) return 'Quá hạn ${-d} ngày';
     if (d == 0) return 'Dùng trong hôm nay';
     if (d == 1) return 'Còn 1 ngày';
@@ -257,10 +261,11 @@ class PantryItem {
     final shelfText = selectedMethod?.shelfLifeText ?? '3 - 5 ngày';
     final totalDays = parseShelfLifeDays(shelfText);
     final start = addedAt ?? DateTime.now();
-    final conditionDays =
-        initialCondition == InitialFoodCondition.roomTempFewHours
-        ? (totalDays / 2).ceil()
-        : totalDays;
+    final conditionDays = switch (initialCondition) {
+      InitialFoodCondition.fresh => totalDays,
+      InitialFoodCondition.roomTempFewHours => (totalDays / 2).ceil(),
+      InitialFoodCondition.overnightOut => 1,
+    };
     final storageDeadline = start.add(Duration(days: conditionDays));
     final packageDeadline = packageExpiry == null
         ? null
@@ -291,10 +296,12 @@ class PantryItem {
       totalShelfLifeDays: totalDays,
       addedAt: start,
       expiresAt: estimatedExpiry,
-      status: PantryItemStatus.active,
+      status: initialCondition == InitialFoodCondition.overnightOut
+          ? PantryItemStatus.useSoon
+          : PantryItemStatus.active,
       initialCondition: initialCondition,
       packageExpiry: packageExpiry,
-      priorityAlert: initialCondition == InitialFoodCondition.roomTempFewHours,
+      priorityAlert: initialCondition != InitialFoodCondition.fresh,
       estimatedValueVnd: estimateFoodValueVnd(guide.category),
       quantityNote: quantityNote,
     );

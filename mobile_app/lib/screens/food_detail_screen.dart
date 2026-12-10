@@ -296,6 +296,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   thumbnailUrl: widget.food.thumbnailUrl,
                   size: 72,
                   borderRadius: 18,
+                  preferVector: false,
                 ),
                 const SizedBox(width: 14),
                 Expanded(

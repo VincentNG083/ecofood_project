@@ -89,6 +89,11 @@ class FoodBase(BaseModel):
     category: str
     thumbnail_url: Optional[str] = None
     spoilage_signs: List[str] = Field(default_factory=list)
+    overnight_out_policy: Literal[
+        "discard",
+        "intact_produce",
+        "check_storage",
+    ] = "check_storage"
 
 
 class FoodCreate(FoodBase):
@@ -115,6 +120,7 @@ class FoodResponse(FoodBase):
                     data.spoilage_signs_json,
                     "spoilage_signs",
                 ),
+                "overnight_out_policy": data.overnight_out_policy,
                 "methods": data.methods,
             }
         if isinstance(data, dict) and "spoilage_signs_json" in data:
@@ -179,6 +185,11 @@ class StoredItemResponse(BaseModel):
 class StoredItemCreateResponse(BaseModel):
     requires_sensory_check: bool
     spoilage_signs: List[str] = Field(default_factory=list)
+    overnight_out_policy: Literal[
+        "discard",
+        "intact_produce",
+        "check_storage",
+    ] = "check_storage"
     item: Optional[StoredItemResponse] = None
 
 
@@ -187,12 +198,23 @@ class SensoryCheckRequest(BaseModel):
     food_id: int = Field(gt=0)
     answers: Dict[str, bool]
     initial_condition: StorageCondition = "overnight_out"
+    is_intact: Optional[bool] = None
+    method_id: Optional[int] = Field(default=None, gt=0)
+    package_expiry: Optional[date] = None
+    storage_context: Optional[
+        Literal[
+            "chilled_or_label_requires",
+            "no_cold_requirement",
+            "unknown",
+        ]
+    ] = None
 
 
 class SensoryCheckResponse(BaseModel):
-    action: Literal["cook_today", "discard"]
+    action: Literal["cook_today", "use_today", "check_storage", "discard"]
     has_spoilage_signs: bool
     message: str
+    item: Optional[StoredItemResponse] = None
 
 
 class StoredItemUpdate(BaseModel):

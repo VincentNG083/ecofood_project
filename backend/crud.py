@@ -31,6 +31,7 @@ def create_food_with_methods(db: Session, food_in: schemas.FoodCreate) -> models
             food_in.spoilage_signs,
             ensure_ascii=False,
         ),
+        overnight_out_policy=food_in.overnight_out_policy,
     )
     db.add(db_food)
     db.flush()  # Lấy db_food.id trước khi commit

@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
@@ -14,11 +14,17 @@ import crud
 import migrations
 import models
 import schemas
-from ai_vision import analyze_food_image
+import seed
+from ai_vision import (
+    GeminiUnavailableError,
+    UnsupportedImageTypeError,
+    analyze_food_image,
+)
 from database import engine, get_db
 
 models.Base.metadata.create_all(bind=engine)
 migrations.upgrade_legacy_schema(engine)
+seed.run_seed()
 
 app = FastAPI(title="ECOFOOD API", version="2.2.0")
 
@@ -113,6 +119,7 @@ def create_storage_item(
         return schemas.StoredItemCreateResponse(
             requires_sensory_check=True,
             spoilage_signs=json.loads(food.spoilage_signs_json or "[]"),
+            overnight_out_policy=food.overnight_out_policy,
         )
 
     now = datetime.now(timezone.utc)
@@ -170,28 +177,105 @@ def check_food_sensory_signs(
         )
 
     has_spoilage_signs = any(request.answers.values())
-    should_discard = (
-        has_spoilage_signs or request.initial_condition == "overnight_out"
-    )
-    if should_discard:
-        message = (
-            "Cảnh báo loại bỏ thực phẩm để tránh nguy cơ ngộ độc."
-            if has_spoilage_signs
-            else (
-                "Không thấy dấu hiệu hư hỏng rõ ràng, nhưng cảm quan không thể "
-                "xác nhận an toàn sau khi để ngoài qua đêm. Khuyến nghị loại bỏ."
-            )
-        )
-    else:
+    policy = food.overnight_out_policy or "check_storage"
+    if has_spoilage_signs:
+        action = "discard"
+        message = "Có dấu hiệu hư hỏng. Cảnh báo loại bỏ thực phẩm."
+    elif request.initial_condition != "overnight_out":
+        action = "cook_today"
         message = (
             "Không thấy dấu hiệu hư hỏng rõ ràng. Hãy chế biến chín kỹ ngay "
-            "trong hôm nay."
+            "trong hôm nay; cảm quan không thể chứng minh thực phẩm an toàn."
+        )
+    elif policy == "discard":
+        action = "discard"
+        message = (
+            "Thực phẩm thuộc nhóm dễ hỏng đã để ngoài qua đêm. Cảm quan không "
+            "thể xác nhận an toàn; khuyến nghị loại bỏ."
+        )
+    elif policy == "intact_produce" and request.is_intact is True:
+        action = "use_today"
+        message = (
+            "Món rau củ còn nguyên, chưa cắt. Không cần tự động loại bỏ chỉ vì "
+            "để ngoài qua đêm; hãy làm lạnh và dùng trong hôm nay. Nếu không "
+            "chắc món còn nguyên hoặc có dấu hiệu bất thường, hãy loại bỏ. "
+            "Cảm quan không bảo đảm an toàn."
+        )
+    elif policy == "intact_produce" and request.is_intact is False:
+        action = "discard"
+        message = (
+            "Rau củ đã cắt, dập hoặc không còn nguyên vẹn và để ngoài qua đêm. "
+            "Khuyến nghị loại bỏ; cảm quan không thể xác nhận an toàn."
+        )
+    elif policy == "check_storage" and (
+        request.storage_context == "chilled_or_label_requires"
+    ):
+        action = "discard"
+        message = (
+            "Thực phẩm đã được giữ lạnh hoặc bao bì yêu cầu bảo quản lạnh nhưng "
+            "đã để ngoài qua đêm. Khuyến nghị loại bỏ."
+        )
+    else:
+        action = "check_storage"
+        message = (
+            "Không tự động kết luận món này phải bỏ chỉ dựa vào việc để ngoài "
+            "qua đêm. Hãy kiểm tra hướng dẫn bảo quản trên bao bì hoặc nguồn "
+            "an toàn thực phẩm phù hợp; nếu không xác minh được, hãy loại bỏ. "
+            "Cảm quan không thể chứng minh thực phẩm an toàn."
         )
 
+    if (
+        action == "use_today"
+        and request.package_expiry is not None
+        and request.package_expiry < datetime.now(timezone.utc).date()
+    ):
+        action = "discard"
+        message = "HSD trên bao bì đã qua. Không lưu món này vào kho."
+
+    stored_item = None
+    if action == "use_today" and request.method_id is not None:
+        method = (
+            db.query(models.PreservationMethod)
+            .filter(
+                models.PreservationMethod.id == request.method_id,
+                models.PreservationMethod.food_id == food.id,
+            )
+            .first()
+        )
+        if method is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy phương pháp")
+
+        now = datetime.now(timezone.utc)
+        estimated_expiry = now + timedelta(hours=min(24, max(1, method.min_hours)))
+        if request.package_expiry is not None:
+            package_deadline = datetime.combine(
+                request.package_expiry,
+                time.max,
+                tzinfo=timezone.utc,
+            )
+            estimated_expiry = min(estimated_expiry, package_deadline)
+
+        item = models.StoredItem(
+            device_id=request.device_id,
+            food_id=food.id,
+            method_id=method.id,
+            initial_condition=request.initial_condition,
+            package_expiry=request.package_expiry,
+            stored_at=now,
+            estimated_expiry=estimated_expiry,
+            status="use_soon",
+            priority_alert=True,
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        stored_item = crud.storage_item_response(item)
+
     return schemas.SensoryCheckResponse(
-        action="discard" if should_discard else "cook_today",
+        action=action,
         has_spoilage_signs=has_spoilage_signs,
         message=message,
+        item=stored_item,
     )
 
 
@@ -415,6 +499,10 @@ async def detect_table_foods(
             is_receipt=False,
         )
         return {"items": items}
+    except GeminiUnavailableError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except UnsupportedImageTypeError as e:
+        raise HTTPException(status_code=415, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi nhận diện bàn thực phẩm: {str(e)}")
 
@@ -434,5 +522,9 @@ async def scan_receipt_foods(
             is_receipt=True,
         )
         return {"items": items}
+    except GeminiUnavailableError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except UnsupportedImageTypeError as e:
+        raise HTTPException(status_code=415, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi quét hóa đơn: {str(e)}")

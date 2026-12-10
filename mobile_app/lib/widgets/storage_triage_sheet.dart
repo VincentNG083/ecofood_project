@@ -38,6 +38,8 @@ Future<PantryAddResult?> triageAndSaveFood(
         context,
         food: food,
         apiService: apiService,
+        method: method ?? food.defaultMethod,
+        packageExpiry: selection.packageExpiry,
         spoilageSigns: result.spoilageSigns,
         initialCondition: selection.condition,
       );
@@ -66,6 +68,9 @@ Future<bool> triageAndSaveDetectedFoods(
   if (selection == null || !context.mounted) return false;
 
   try {
+    final existingItemUids = apiService.allPantryItems
+        .map((item) => item.uid)
+        .toSet();
     final results = await apiService.addMultipleDetectedToPantry(
       detectedItems,
       initialCondition: selection.condition,
@@ -84,13 +89,17 @@ Future<bool> triageAndSaveDetectedFoods(
           context,
           food: food,
           apiService: apiService,
+          method: food.defaultMethod,
+          packageExpiry: selection.packageExpiry,
           spoilageSigns: result.spoilageSigns,
           initialCondition: selection.condition,
         );
         if (!context.mounted) return false;
       }
     }
-    final savedCount = results.where((result) => result.item != null).length;
+    final savedCount = apiService.allPantryItems
+        .where((item) => !existingItemUids.contains(item.uid))
+        .length;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Đã lưu $savedCount món vào Kho thực phẩm')),
     );
@@ -290,41 +299,31 @@ Future<void> showSensoryCheckDialog(
   BuildContext context, {
   required FoodGuide food,
   required FoodApiService apiService,
+  PreservationMethod? method,
+  DateTime? packageExpiry,
   InitialFoodCondition initialCondition = InitialFoodCondition.overnightOut,
   List<String>? spoilageSigns,
 }) {
   final signs = spoilageSigns ?? food.spoilageSigns;
-  if (signs.isEmpty) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cần kiểm tra an toàn'),
-        content: Text(
-          initialCondition == InitialFoodCondition.overnightOut
-              ? 'Không có danh sách dấu hiệu cảm quan cho món này. '
-                  'Không thể xác nhận an toàn chỉ bằng cách nhìn hoặc ngửi; '
-                  'khuyến nghị loại bỏ nếu đã để ngoài qua đêm.'
-              : 'Không có danh sách dấu hiệu cảm quan cho món này. '
-                  'Không thể xác nhận an toàn chỉ bằng cách nhìn hoặc ngửi; '
-                  'hãy chế biến chín kỹ ngay hôm nay và loại bỏ nếu nghi ngờ.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Đã hiểu'),
-          ),
-        ],
-      ),
-    );
-  }
-
   final answers = <String, bool?>{for (final sign in signs) sign: null};
+  bool? isIntact;
+  String? storageContext;
+  bool isSubmitting = false;
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) {
         final completed = answers.values.every((answer) => answer != null);
+        final needsIntactCheck =
+            initialCondition == InitialFoodCondition.overnightOut &&
+            food.overnightOutPolicy == 'intact_produce';
+        final needsStorageCheck =
+            initialCondition == InitialFoodCondition.overnightOut &&
+            food.overnightOutPolicy == 'check_storage';
+        final contextCompleted =
+            (!needsIntactCheck || isIntact != null) &&
+            (!needsStorageCheck || storageContext != null);
         return AlertDialog(
           title: Text('Kiểm tra cảm quan: ${food.name}'),
           content: SingleChildScrollView(
@@ -332,11 +331,14 @@ Future<void> showSensoryCheckDialog(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Có dấu hiệu nào sau đây không? Cảm quan không thể '
-                  'chứng minh thực phẩm an toàn.',
+                Text(
+                  signs.isEmpty
+                      ? 'Không có danh sách dấu hiệu cho món này. Cảm quan '
+                            'không thể chứng minh thực phẩm an toàn.'
+                      : 'Có dấu hiệu nào sau đây không? Cảm quan không thể '
+                            'chứng minh thực phẩm an toàn.',
                 ),
-                const SizedBox(height: 10),
+                if (signs.isNotEmpty) const SizedBox(height: 10),
                 for (final sign in signs)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -346,6 +348,7 @@ Future<void> showSensoryCheckDialog(
                         Text(sign),
                         const SizedBox(height: 4),
                         SegmentedButton<bool>(
+                          emptySelectionAllowed: true,
                           segments: const [
                             ButtonSegment<bool>(value: true, label: Text('Có')),
                             ButtonSegment<bool>(
@@ -357,23 +360,94 @@ Future<void> showSensoryCheckDialog(
                               ? const <bool>{}
                               : <bool>{answers[sign]!},
                           onSelectionChanged: (selection) {
-                            setState(() => answers[sign] = selection.first);
+                            setState(
+                              () => answers[sign] = selection.isEmpty
+                                  ? null
+                                  : selection.single,
+                            );
                           },
                         ),
                       ],
                     ),
                   ),
+                if (needsIntactCheck) ...[
+                  const SizedBox(height: 8),
+                  const Text('Món này còn nguyên, chưa cắt hoặc dập không?'),
+                  const SizedBox(height: 4),
+                  SegmentedButton<bool>(
+                    emptySelectionAllowed: true,
+                    segments: const [
+                      ButtonSegment<bool>(
+                        value: true,
+                        label: Text('Còn nguyên'),
+                      ),
+                      ButtonSegment<bool>(
+                        value: false,
+                        label: Text('Đã cắt / dập'),
+                      ),
+                    ],
+                    selected: isIntact == null
+                        ? const <bool>{}
+                        : <bool>{isIntact!},
+                    onSelectionChanged: (selection) {
+                      setState(
+                        () => isIntact = selection.isEmpty
+                            ? null
+                            : selection.single,
+                      );
+                    },
+                  ),
+                ],
+                if (needsStorageCheck) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Món này đã được giữ lạnh hoặc bao bì yêu cầu bảo quản lạnh không?',
+                  ),
+                  const SizedBox(height: 4),
+                  SegmentedButton<String>(
+                    emptySelectionAllowed: true,
+                    segments: const [
+                      ButtonSegment<String>(
+                        value: 'chilled_or_label_requires',
+                        label: Text('Có'),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'no_cold_requirement',
+                        label: Text('Không'),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'unknown',
+                        label: Text('Không rõ'),
+                      ),
+                    ],
+                    selected: storageContext == null
+                        ? const <String>{}
+                        : <String>{storageContext!},
+                    onSelectionChanged: (selection) {
+                      setState(
+                        () => storageContext = selection.isEmpty
+                            ? null
+                            : selection.single,
+                      );
+                    },
+                  ),
+                ],
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: completed
+              onPressed: completed && contextCompleted && !isSubmitting
                   ? () async {
+                      setState(() => isSubmitting = true);
                       try {
                         final result = await apiService.checkSensorySigns(
                           food: food,
                           initialCondition: initialCondition,
+                          method: method,
+                          packageExpiry: packageExpiry,
+                          isIntact: isIntact,
+                          storageContext: storageContext,
                           answers: answers.map(
                             (key, value) => MapEntry(key, value!),
                           ),
@@ -383,6 +457,7 @@ Future<void> showSensoryCheckDialog(
                         await _showSensoryRecommendation(context, result);
                       } on Exception catch (error) {
                         if (!dialogContext.mounted) return;
+                        setState(() => isSubmitting = false);
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           SnackBar(
                             content: Text('Không gửi được kết quả: $error'),
@@ -404,12 +479,19 @@ Future<void> _showSensoryRecommendation(
   BuildContext context,
   Map<String, dynamic> result,
 ) {
+  final itemWasSaved =
+      result['item'] is Map || result['saved_to_pantry'] == true;
+  final message = (result['message'] ?? '').toString();
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       icon: const Icon(Icons.health_and_safety_outlined),
       title: const Text('Khuyến nghị an toàn'),
-      content: Text((result['message'] ?? '').toString()),
+      content: Text(
+        itemWasSaved
+            ? '$message\n\nĐã thêm vào Kho thực phẩm với mức ưu tiên dùng ngay.'
+            : message,
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),

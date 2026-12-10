@@ -8,8 +8,10 @@ import models
 import schemas
 from database import SessionLocal, engine
 
-models.Base.metadata.create_all(bind=engine)
-migrations.upgrade_legacy_schema(engine)
+FOODKEEPER_REFERENCE = (
+    "USDA FoodKeeper (tham khảo; thời hạn là ước tính do ECOFOOD biên soạn): "
+    "https://www.foodsafety.gov/keep-food-safe/foodkeeper-app"
+)
 
 REAL_FOOD_DATA = [
     schemas.FoodCreate(
@@ -17,6 +19,7 @@ REAL_FOOD_DATA = [
         aliases="thịt ba rọi, thịt lợn, pork belly",
         category="Thịt cá",
         thumbnail_url="https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=500",
+        overnight_out_policy="discard",
         spoilage_signs=[
             "Bề mặt nhớt hoặc dính bất thường",
             "Rỉ dịch đục",
@@ -30,7 +33,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="1 - 2 ngày",
                 min_hours=24,
                 max_hours=48,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -89,7 +92,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="30 - 45 ngày",
                 min_hours=720,
                 max_hours=1080,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -131,6 +134,7 @@ REAL_FOOD_DATA = [
         aliases="rau muống nước, rau muống hạt, water spinach",
         category="Rau củ",
         thumbnail_url="https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500",
+        overnight_out_policy="intact_produce",
         spoilage_signs=[
             "Lá nhớt hoặc mềm nhũn",
             "Lá vàng úa hoặc thâm đen lan rộng",
@@ -144,7 +148,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="3 - 4 ngày",
                 min_hours=72,
                 max_hours=96,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -195,6 +199,7 @@ REAL_FOOD_DATA = [
         aliases="củ cải đỏ, carrot",
         category="Rau củ",
         thumbnail_url="https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=500",
+        overnight_out_policy="intact_produce",
         spoilage_signs=[
             "Củ mềm nhũn hoặc nhớt",
             "Có đốm mốc hoặc vùng thâm lan rộng",
@@ -208,7 +213,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="2 - 3 tuần",
                 min_hours=336,
                 max_hours=504,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -257,7 +262,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="3 - 6 tháng",
                 min_hours=2160,
                 max_hours=4320,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -291,6 +296,7 @@ REAL_FOOD_DATA = [
         aliases="trứng gà, trứng vịt, egg",
         category="Sữa & Trứng",
         thumbnail_url="https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=500",
+        overnight_out_policy="check_storage",
         spoilage_signs=[
             "Vỏ trứng nứt hoặc rò rỉ",
             "Lòng trắng hoặc lòng đỏ đổi màu bất thường",
@@ -304,7 +310,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="3 - 4 tuần",
                 min_hours=504,
                 max_hours=672,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -347,6 +353,7 @@ REAL_FOOD_DATA = [
         aliases="cá hồi, salmon",
         category="Thịt cá",
         thumbnail_url="https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=500",
+        overnight_out_policy="discard",
         spoilage_signs=[
             "Thịt cá nhớt hoặc dính bất thường",
             "Mùi chua, khai hoặc mùi lạ",
@@ -360,7 +367,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="1 - 2 ngày",
                 min_hours=24,
                 max_hours=48,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=True,
                 steps=[
                     schemas.PreservationStep(
@@ -409,7 +416,7 @@ REAL_FOOD_DATA = [
                 shelf_life_text="2 - 3 tháng",
                 min_hours=1440,
                 max_hours=2160,
-                source_reference="USDA FoodKeeper",
+                source_reference=FOODKEEPER_REFERENCE,
                 is_default=False,
                 steps=[
                     schemas.PreservationStep(
@@ -450,6 +457,7 @@ def _backfill_seed_data(db: Session) -> None:
             food_in.spoilage_signs,
             ensure_ascii=False,
         )
+        food.overnight_out_policy = food_in.overnight_out_policy
         for method_in in food_in.methods:
             method = (
                 db.query(models.PreservationMethod)
@@ -492,14 +500,16 @@ def run_seed():
     try:
         if db.query(models.Food).count() > 0:
             _backfill_seed_data(db)
-            print("Database đã có dữ liệu. Đã cập nhật dữ liệu mẫu và substitutes.")
+            print("Database already has data; seed and substitutes updated.")
             return
         for item in REAL_FOOD_DATA:
             crud.create_food_with_methods(db=db, food_in=item)
-        print(f"Đã nạp thành công {len(REAL_FOOD_DATA)} thực phẩm thật vào ecofood.db!")
+        print(f"Seeded {len(REAL_FOOD_DATA)} food records into ecofood.db.")
     finally:
         db.close()
 
 
 if __name__ == "__main__":
+    models.Base.metadata.create_all(bind=engine)
+    migrations.upgrade_legacy_schema(engine)
     run_seed()

@@ -15,9 +15,9 @@ class MaterialSubstitute {
   }
 
   Map<String, dynamic> toJson() => {
-        'material': material,
-        'alternatives': alternatives,
-      };
+    'material': material,
+    'alternatives': alternatives,
+  };
 }
 
 class PreservationStep {
@@ -36,27 +36,27 @@ class PreservationStep {
   });
 
   factory PreservationStep.fromJson(Map<String, dynamic> json) {
-    final rawSubstitutes =
-        (json['substitutes'] as List<dynamic>?) ?? const [];
+    final rawSubstitutes = (json['substitutes'] as List<dynamic>?) ?? const [];
     return PreservationStep(
       stepNumber: (json['step_number'] as num?)?.toInt() ?? 1,
       instruction: (json['instruction'] ?? '').toString(),
       imageUrl: json['image_url']?.toString(),
       videoUrl: json['video_url']?.toString(),
       substitutes: rawSubstitutes
-          .map((item) =>
-              MaterialSubstitute.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => MaterialSubstitute.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'step_number': stepNumber,
-        'instruction': instruction,
-        'image_url': imageUrl,
-        'video_url': videoUrl,
-        'substitutes': substitutes.map((e) => e.toJson()).toList(),
-      };
+    'step_number': stepNumber,
+    'instruction': instruction,
+    'image_url': imageUrl,
+    'video_url': videoUrl,
+    'substitutes': substitutes.map((e) => e.toJson()).toList(),
+  };
 }
 
 class PreservationMethod {
@@ -85,7 +85,9 @@ class PreservationMethod {
 
   bool get isPantry {
     final z = storageZone.toLowerCase();
-    return z.contains('tủ khô') || z.contains('nhiệt độ phòng') || z.contains('khô ráo');
+    return z.contains('tủ khô') ||
+        z.contains('nhiệt độ phòng') ||
+        z.contains('khô ráo');
   }
 
   factory PreservationMethod.fromJson(Map<String, dynamic> json) {
@@ -111,6 +113,7 @@ class FoodGuide {
   final String category;
   final String? thumbnailUrl;
   final List<String> spoilageSigns;
+  final String overnightOutPolicy;
   final List<PreservationMethod> methods;
 
   const FoodGuide({
@@ -120,15 +123,13 @@ class FoodGuide {
     required this.category,
     this.thumbnailUrl,
     this.spoilageSigns = const [],
+    this.overnightOutPolicy = 'check_storage',
     required this.methods,
   });
 
   PreservationMethod? get defaultMethod {
     if (methods.isEmpty) return null;
-    return methods.firstWhere(
-      (m) => m.isDefault,
-      orElse: () => methods.first,
-    );
+    return methods.firstWhere((m) => m.isDefault, orElse: () => methods.first);
   }
 
   PreservationMethod? get freezerMethod {
@@ -149,6 +150,8 @@ class FoodGuide {
       category: (json['category'] ?? 'Rau củ').toString(),
       thumbnailUrl: json['thumbnail_url']?.toString(),
       spoilageSigns: rawSpoilageSigns.map((e) => e.toString()).toList(),
+      overnightOutPolicy: (json['overnight_out_policy'] ?? 'check_storage')
+          .toString(),
       methods: rawMethods
           .map((e) => PreservationMethod.fromJson(e as Map<String, dynamic>))
           .toList(),

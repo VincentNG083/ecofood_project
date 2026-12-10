@@ -226,6 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     thumbnailUrl: food.thumbnailUrl,
                     size: 56,
                     borderRadius: 15,
+                    preferVector: false,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

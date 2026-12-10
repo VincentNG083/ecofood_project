@@ -58,6 +58,14 @@ def upgrade_legacy_schema(engine: Engine) -> None:
                     "spoilage_signs_json TEXT NOT NULL DEFAULT '[]'"
                 )
             )
+        if "overnight_out_policy" not in food_columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE foods ADD COLUMN "
+                    "overnight_out_policy VARCHAR(24) NOT NULL "
+                    "DEFAULT 'check_storage'"
+                )
+            )
         if added_min_hours:
             connection.execute(
                 text(
