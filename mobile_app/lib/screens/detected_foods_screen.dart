@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
+import '../widgets/storage_triage_sheet.dart';
 import '../widgets/food_illustration.dart';
 import 'food_detail_screen.dart';
 
@@ -137,16 +138,12 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
 
   Future<void> _saveSelectedToPantry() async {
     if (_selectedCount == 0) return;
-    final count = _selectedCount;
-    await widget.apiService.addMultipleDetectedToPantry(_items);
-    if (!mounted) return;
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppTokens.primary,
-        content: Text('✓ Đã lưu $count món vào Kho tủ để theo dõi hạn dùng!'),
-      ),
+    final saved = await triageAndSaveDetectedFoods(
+      context,
+      apiService: widget.apiService,
+      detectedItems: _items,
     );
+    if (mounted && saved) Navigator.pop(context);
   }
 
   @override

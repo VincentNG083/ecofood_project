@@ -4,6 +4,7 @@ import '../main.dart';
 import '../models/pantry_item.dart';
 import '../services/food_api_service.dart';
 import '../widgets/food_illustration.dart';
+import '../widgets/storage_triage_sheet.dart';
 import 'food_detail_screen.dart';
 
 /// Tab 1: Kho tủ (NoWaste Inventory) - 4 thẻ phân vùng, thanh tiến trình độ tươi,
@@ -24,6 +25,9 @@ class PantryScreen extends StatefulWidget {
 
 class _PantryScreenState extends State<PantryScreen> {
   StorageZoneType? _selectedZone;
+  final Set<String> _promptedSensoryChecks = {};
+  final List<PantryItem> _pendingSensoryChecks = [];
+  bool _isShowingSensoryCheck = false;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,27 @@ class _PantryScreenState extends State<PantryScreen> {
       if (_selectedZone == null) return true;
       return item.zoneType == _selectedZone;
     }).toList();
+    final expiredItems = items
+        .where(
+          (item) =>
+              item.status == PantryItemStatus.expired || item.daysRemaining < 0,
+        )
+        .toList();
+    final urgentItems = items
+        .where(
+          (item) =>
+              item.status == PantryItemStatus.useSoon ||
+              item.priorityAlert ||
+              item.daysRemaining <= 0,
+        )
+        .where((item) => !expiredItems.contains(item))
+        .toList();
+    final freshItems = items
+        .where(
+          (item) => !expiredItems.contains(item) && !urgentItems.contains(item),
+        )
+        .toList();
+    _scheduleSensoryChecks(urgentItems);
 
     return Scaffold(
       appBar: AppBar(
@@ -131,8 +156,9 @@ class _PantryScreenState extends State<PantryScreen> {
                   const SizedBox(width: 10),
                   _ZoneCountCard(
                     title: 'Ngăn mát',
-                    count: widget.apiService
-                        .countActiveByZone(StorageZoneType.fridge),
+                    count: widget.apiService.countActiveByZone(
+                      StorageZoneType.fridge,
+                    ),
                     icon: Icons.kitchen_rounded,
                     color: AppTokens.fridgeMint,
                     selected: _selectedZone == StorageZoneType.fridge,
@@ -142,8 +168,9 @@ class _PantryScreenState extends State<PantryScreen> {
                   const SizedBox(width: 10),
                   _ZoneCountCard(
                     title: 'Ngăn đông',
-                    count: widget.apiService
-                        .countActiveByZone(StorageZoneType.freezer),
+                    count: widget.apiService.countActiveByZone(
+                      StorageZoneType.freezer,
+                    ),
                     icon: Icons.ac_unit_rounded,
                     color: AppTokens.secondary,
                     selected: _selectedZone == StorageZoneType.freezer,
@@ -153,8 +180,9 @@ class _PantryScreenState extends State<PantryScreen> {
                   const SizedBox(width: 10),
                   _ZoneCountCard(
                     title: 'Tủ khô',
-                    count: widget.apiService
-                        .countActiveByZone(StorageZoneType.pantry),
+                    count: widget.apiService.countActiveByZone(
+                      StorageZoneType.pantry,
+                    ),
                     icon: Icons.wb_sunny_outlined,
                     color: AppTokens.pantryAmber,
                     selected: _selectedZone == StorageZoneType.pantry,
@@ -231,21 +259,92 @@ class _PantryScreenState extends State<PantryScreen> {
                   ],
                 ),
               )
-            else
-              ...items.map(
-                (item) => _PantryFoodCard(
-                  item: item,
-                  onTap: () => _openGuide(item),
-                  onFreeze: item.zoneType == StorageZoneType.freezer
-                      ? null
-                      : () => _handleFreeze(item),
-                  onConsumed: () => _handleConsumed(item),
+            else ...[
+              if (expiredItems.isNotEmpty) ...[
+                const _InventorySectionHeader(
+                  title: 'Quá hạn — kiểm tra và loại bỏ',
+                  color: AppTokens.danger,
+                  icon: Icons.error_outline_rounded,
                 ),
-              ),
+                ...expiredItems.map(_buildFoodCard),
+              ],
+              if (urgentItems.isNotEmpty) ...[
+                const _InventorySectionHeader(
+                  title: 'Dùng ngay hôm nay',
+                  color: AppTokens.warning,
+                  icon: Icons.priority_high_rounded,
+                ),
+                ...urgentItems.map(_buildFoodCard),
+              ],
+              if (freshItems.isNotEmpty) ...[
+                const _InventorySectionHeader(
+                  title: 'Còn tươi',
+                  color: AppTokens.freshGreen,
+                  icon: Icons.eco_rounded,
+                ),
+                ...freshItems.map(_buildFoodCard),
+              ],
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildFoodCard(PantryItem item) {
+    return _PantryFoodCard(
+      item: item,
+      onTap: () => _openGuide(item),
+      onFreeze: item.zoneType == StorageZoneType.freezer
+          ? null
+          : () => _handleFreeze(item),
+      onConsumed: () => _handleConsumed(item),
+      onDiscard: () => _handleDiscard(item),
+    );
+  }
+
+  void _scheduleSensoryChecks(List<PantryItem> items) {
+    for (final item in items) {
+      if (_promptedSensoryChecks.add(item.uid)) {
+        _pendingSensoryChecks.add(item);
+      }
+    }
+    if (_isShowingSensoryCheck || _pendingSensoryChecks.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showNextSensoryCheck();
+    });
+  }
+
+  Future<void> _showNextSensoryCheck() async {
+    if (!mounted || _isShowingSensoryCheck || _pendingSensoryChecks.isEmpty) {
+      return;
+    }
+    _isShowingSensoryCheck = true;
+    final item = _pendingSensoryChecks.removeAt(0);
+    try {
+      final guide = await widget.apiService.resolveGuideForPantryItem(item);
+      if (mounted) {
+        await showSensoryCheckDialog(
+          context,
+          food: guide,
+          apiService: widget.apiService,
+          initialCondition: item.initialCondition,
+        );
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không mở được kiểm tra cảm quan: $error')),
+        );
+      }
+    } finally {
+      _isShowingSensoryCheck = false;
+      if (mounted && _pendingSensoryChecks.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _showNextSensoryCheck();
+        });
+      }
+    }
   }
 
   Future<void> _openGuide(PantryItem item) async {
@@ -264,35 +363,118 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   Future<void> _handleFreeze(PantryItem item) async {
-    final updated = await widget.apiService.moveItemToFreezer(item.uid);
-    if (!mounted || updated == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '❄️ Đã chuyển "${updated.foodName}" lên Ngăn đông (hạn mới: ${updated.shelfLifeText})',
+    try {
+      final updated = await widget.apiService.moveItemToFreezer(item.uid);
+      if (!mounted || updated == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Đã chuyển "${updated.foodName}" lên Ngăn đông '
+            '(hạn mới: ${updated.shelfLifeText})',
+          ),
         ),
-      ),
-    );
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không chuyển được vào ngăn đông: $error')),
+      );
+    }
   }
 
   Future<void> _handleConsumed(PantryItem item) async {
-    await widget.apiService.updatePantryItemStatus(
-      item.uid,
-      PantryItemStatus.consumed,
-    );
+    try {
+      await widget.apiService.updatePantryItemStatus(
+        item.uid,
+        PantryItemStatus.consumed,
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không cập nhật được món: $error')),
+      );
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('✓ Tuyệt vời! Đã dùng hết "${item.foodName}" đúng hạn.'),
-        action: SnackBarAction(
-          label: 'Hoàn tác',
-          onPressed: () {
-            widget.apiService.updatePantryItemStatus(
-              item.uid,
-              PantryItemStatus.active,
-            );
-          },
-        ),
+        action: widget.apiService.isConnected
+            ? null
+            : SnackBarAction(
+                label: 'Hoàn tác',
+                onPressed: () {
+                  widget.apiService.updatePantryItemStatus(
+                    item.uid,
+                    PantryItemStatus.active,
+                  );
+                },
+              ),
+      ),
+    );
+  }
+
+  Future<void> _handleDiscard(PantryItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Loại bỏ thực phẩm?'),
+        content: Text('Xác nhận loại bỏ "${item.foodName}" khỏi kho.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Loại bỏ'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.apiService.updatePantryItemStatus(
+        item.uid,
+        PantryItemStatus.discarded,
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Không loại bỏ được món: $error')));
+    }
+  }
+}
+
+class _InventorySectionHeader extends StatelessWidget {
+  final String title;
+  final Color color;
+  final IconData icon;
+
+  const _InventorySectionHeader({
+    required this.title,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 7),
+          Text(
+            title,
+            style: TextStyle(
+              color: color,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -318,8 +500,8 @@ class _ConnectionBanner extends StatelessWidget {
     final text = connected
         ? 'FastAPI Live • ${apiService.allCachedFoods.length} cẩm nang từ SQLite'
         : (demo
-            ? 'Chế độ Demo Offline (5 thực phẩm chuẩn từ seed.py)'
-            : 'Chưa nối được FastAPI (${apiService.baseUrl})');
+              ? 'Chế độ Demo Offline (5 thực phẩm chuẩn từ seed.py)'
+              : 'Chưa nối được FastAPI (${apiService.baseUrl})');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -395,8 +577,7 @@ class _ZoneCountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = selected ? color : AppTokens.cardOf(context);
     final fg = selected ? Colors.white : AppTokens.textOf(context);
-    final subFg =
-        selected ? Colors.white70 : AppTokens.subtextOf(context);
+    final subFg = selected ? Colors.white70 : AppTokens.subtextOf(context);
 
     return InkWell(
       onTap: onTap,
@@ -451,12 +632,14 @@ class _PantryFoodCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onFreeze;
   final VoidCallback onConsumed;
+  final VoidCallback onDiscard;
 
   const _PantryFoodCard({
     required this.item,
     required this.onTap,
     required this.onFreeze,
     required this.onConsumed,
+    required this.onDiscard,
   });
 
   @override
@@ -588,8 +771,10 @@ class _PantryFoodCard extends StatelessWidget {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            AppTokens.tint(AppTokens.primary, 0.14),
+                        backgroundColor: AppTokens.tint(
+                          AppTokens.primary,
+                          0.14,
+                        ),
                         foregroundColor: AppTokens.primary,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         shape: RoundedRectangleBorder(
@@ -616,6 +801,12 @@ class _PantryFoodCard extends StatelessWidget {
                       size: 20,
                       color: AppTokens.subtextOf(context),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Loại bỏ',
+                    onPressed: onDiscard,
+                    color: AppTokens.danger,
+                    icon: const Icon(Icons.delete_outline_rounded),
                   ),
                 ],
               ),

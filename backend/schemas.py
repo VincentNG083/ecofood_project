@@ -1,5 +1,6 @@
 import json
-from typing import Any, List, Optional
+from datetime import date, datetime
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -138,3 +139,74 @@ class TaskCompletionResponse(BaseModel):
     xp_awarded: int
     total_xp: int
     already_completed: bool
+
+
+StorageCondition = Literal["fresh", "room_temp_few_hours", "overnight_out"]
+StorageStatus = Literal["safe", "use_soon", "expired", "consumed", "discarded"]
+
+
+class StoredItemCreate(BaseModel):
+    device_id: str = Field(min_length=16, max_length=64)
+    food_id: int = Field(gt=0)
+    method_id: int = Field(gt=0)
+    initial_condition: Optional[StorageCondition] = None
+    package_expiry: Optional[date] = None
+
+    @model_validator(mode="after")
+    def require_condition_or_expiry(self) -> "StoredItemCreate":
+        if self.initial_condition is None and self.package_expiry is None:
+            raise ValueError("Provide initial_condition or package_expiry")
+        return self
+
+
+class StoredItemResponse(BaseModel):
+    id: int
+    food_id: int
+    method_id: int
+    food_name: str
+    category: str
+    method_label: str
+    storage_zone: str
+    shelf_life_text: str
+    initial_condition: StorageCondition
+    package_expiry: Optional[date]
+    stored_at: datetime
+    estimated_expiry: datetime
+    status: StorageStatus
+    priority_alert: bool
+
+
+class StoredItemCreateResponse(BaseModel):
+    requires_sensory_check: bool
+    spoilage_signs: List[str] = Field(default_factory=list)
+    item: Optional[StoredItemResponse] = None
+
+
+class SensoryCheckRequest(BaseModel):
+    device_id: str = Field(min_length=16, max_length=64)
+    food_id: int = Field(gt=0)
+    answers: Dict[str, bool]
+    initial_condition: StorageCondition = "overnight_out"
+
+
+class SensoryCheckResponse(BaseModel):
+    action: Literal["cook_today", "discard"]
+    has_spoilage_signs: bool
+    message: str
+
+
+class StoredItemUpdate(BaseModel):
+    status: Optional[Literal["consumed", "discarded"]] = None
+    method_id: Optional[int] = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def require_update(self) -> "StoredItemUpdate":
+        if self.status is None and self.method_id is None:
+            raise ValueError("Provide status or method_id")
+        return self
+
+
+class StoredItemUpdateResponse(BaseModel):
+    item: StoredItemResponse
+    xp_awarded: int = 0
+    total_xp: int

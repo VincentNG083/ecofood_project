@@ -110,6 +110,7 @@ class FoodGuide {
   final String? aliases;
   final String category;
   final String? thumbnailUrl;
+  final List<String> spoilageSigns;
   final List<PreservationMethod> methods;
 
   const FoodGuide({
@@ -118,6 +119,7 @@ class FoodGuide {
     this.aliases,
     required this.category,
     this.thumbnailUrl,
+    this.spoilageSigns = const [],
     required this.methods,
   });
 
@@ -138,12 +140,15 @@ class FoodGuide {
 
   factory FoodGuide.fromJson(Map<String, dynamic> json) {
     final rawMethods = (json['methods'] as List<dynamic>?) ?? const [];
+    final rawSpoilageSigns =
+        (json['spoilage_signs'] as List<dynamic>?) ?? const [];
     return FoodGuide(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: (json['name'] ?? '').toString(),
       aliases: json['aliases']?.toString(),
       category: (json['category'] ?? 'Rau củ').toString(),
       thumbnailUrl: json['thumbnail_url']?.toString(),
+      spoilageSigns: rawSpoilageSigns.map((e) => e.toString()).toList(),
       methods: rawMethods
           .map((e) => PreservationMethod.fromJson(e as Map<String, dynamic>))
           .toList(),

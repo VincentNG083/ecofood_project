@@ -10,6 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_guide.dart';
 import '../models/pantry_item.dart';
 
+class PantryAddResult {
+  final PantryItem? item;
+  final bool requiresSensoryCheck;
+  final List<String> spoilageSigns;
+
+  const PantryAddResult({
+    this.item,
+    this.requiresSensoryCheck = false,
+    this.spoilageSigns = const [],
+  });
+}
+
 class FoodApiService extends ChangeNotifier {
   static const String _kDeviceIdKey = 'ecofood_guest_device_id';
   static const String _kBaseUrlKey = 'ecofood_server_base_url';
@@ -31,6 +43,7 @@ class FoodApiService extends ChangeNotifier {
   bool _isLoading = false;
   bool _isConnected = false;
   bool _isDemoFallback = false;
+  bool _isSyncingStorage = false;
   String? _errorMessage;
   int _totalXp = 0;
 
@@ -39,9 +52,14 @@ class FoodApiService extends ChangeNotifier {
   List<PantryItem> get allPantryItems => List.unmodifiable(_pantryItems);
   List<PantryItem> get activePantryItems {
     final list = _pantryItems
-        .where((i) => i.status == PantryItemStatus.active)
+        .where((i) => i.status.isActive)
         .toList()
-      ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
+      ..sort((a, b) {
+        final urgency = _urgencyRank(a).compareTo(_urgencyRank(b));
+        return urgency != 0
+            ? urgency
+            : a.expiresAt.compareTo(b.expiresAt);
+      });
     return list;
   }
 
@@ -57,6 +75,12 @@ class FoodApiService extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   int get totalXp => _totalXp;
   int get completedGuidesCount => _completedMethodKeys.length;
+
+  int _urgencyRank(PantryItem item) {
+    if (item.status == PantryItemStatus.expired) return 0;
+    if (item.status == PantryItemStatus.useSoon || item.priorityAlert) return 1;
+    return 2;
+  }
 
   int get totalMoneySavedVnd => consumedPantryItems.fold<int>(
         0,
@@ -164,17 +188,18 @@ class FoodApiService extends ChangeNotifier {
             .toList();
         if (params.isEmpty) {
           _allCachedFoods = List.from(_foods);
-          if (_pantryItems.isEmpty && _allCachedFoods.isNotEmpty) {
-            _seedInitialPantryFromGuides(_allCachedFoods);
-          }
         }
         _isConnected = true;
         _isDemoFallback = false;
         _errorMessage = null;
+        if (params.isEmpty) {
+          await _syncStorageFromBackend();
+        }
       } else {
         _isConnected = false;
         _errorMessage = 'Server phản hồi mã lỗi ${res.statusCode}';
       }
+
     } catch (_) {
       _isConnected = false;
       if (_isDemoFallback) {
@@ -429,6 +454,113 @@ class FoodApiService extends ChangeNotifier {
     await _preferences.setString(_kPantryItemsKey, encoded);
   }
 
+  Future<void> _syncStorageFromBackend() async {
+    if (!_isConnected || _isSyncingStorage) return;
+    _isSyncingStorage = true;
+    try {
+      final deviceId = await getOrCreateDeviceId();
+      final migrationKey =
+          'ecofood_storage_imported_${base64UrlEncode(utf8.encode('$_baseUrl|$deviceId'))}';
+      final imported = await _preferences.getBool(migrationKey) ?? false;
+      if (!imported) {
+        final legacyItems = _pantryItems
+            .where(
+              (item) =>
+                  item.storageId == null &&
+                  item.status.isActive &&
+                  item.foodId > 0 &&
+                  item.methodId > 0,
+            )
+            .toList();
+        for (final item in legacyItems) {
+          final response = await http
+              .post(
+                Uri.parse('$_baseUrl/storage/items'),
+                headers: const {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'device_id': deviceId,
+                  'food_id': item.foodId,
+                  'method_id': item.methodId,
+                  'initial_condition': item.initialCondition.apiValue,
+                  'package_expiry':
+                      '${item.expiresAt.year.toString().padLeft(4, '0')}-'
+                      '${item.expiresAt.month.toString().padLeft(2, '0')}-'
+                      '${item.expiresAt.day.toString().padLeft(2, '0')}',
+                }),
+              )
+              .timeout(const Duration(seconds: 10));
+          final body = utf8.decode(response.bodyBytes);
+          if (response.statusCode != 201) {
+            throw Exception(
+              'Không nhập được món cũ "${item.foodName}" '
+              '(${response.statusCode}): $body',
+            );
+          }
+          final decoded = jsonDecode(body) as Map<String, dynamic>;
+          final itemJson = decoded['item'];
+          if (itemJson is Map<String, dynamic>) {
+            final index = _pantryItems.indexWhere((old) => old.uid == item.uid);
+            if (index >= 0) {
+              _pantryItems[index] = PantryItem.fromStorageApiJson(
+                itemJson,
+                guide: _guideForId(item.foodId),
+              );
+              await _savePantryItems();
+            }
+          }
+        }
+        await _preferences.setBool(migrationKey, true);
+      }
+
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/storage/items')
+                .replace(queryParameters: {'device_id': deviceId}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Không tải được kho thực phẩm (${response.statusCode}): $body',
+        );
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! List<dynamic>) {
+        throw const FormatException('Danh sách kho từ server không hợp lệ');
+      }
+      final remoteItems = decoded
+          .map(
+            (entry) => PantryItem.fromStorageApiJson(
+              entry as Map<String, dynamic>,
+              guide: _guideForId((entry['food_id'] as num?)?.toInt() ?? 0),
+            ),
+          )
+          .toList();
+      final localItems = _pantryItems.where((item) {
+        return (item.storageId == null &&
+                (!item.status.isActive ||
+                    item.foodId <= 0 ||
+                    item.methodId <= 0)) ||
+            (item.storageId != null && !item.status.isActive);
+      });
+      _pantryItems = [...remoteItems, ...localItems];
+      await _savePantryItems();
+      notifyListeners();
+    } on Exception catch (error) {
+      _errorMessage = 'Không đồng bộ được Kho thực phẩm: $error';
+      notifyListeners();
+    } finally {
+      _isSyncingStorage = false;
+    }
+  }
+
+  FoodGuide? _guideForId(int foodId) {
+    for (final guide in _allCachedFoods) {
+      if (guide.id == foodId) return guide;
+    }
+    return null;
+  }
+
   void _seedInitialPantryFromGuides(List<FoodGuide> guides) {
     final now = DateTime.now();
     final seeded = <PantryItem>[];
@@ -444,34 +576,100 @@ class FoodApiService extends ChangeNotifier {
     unawaited(_savePantryItems());
   }
 
-  Future<void> addFoodToPantry(
+  Future<PantryAddResult> addFoodToPantry(
     FoodGuide guide, {
     PreservationMethod? method,
     StorageZoneType? overrideZone,
+    InitialFoodCondition initialCondition = InitialFoodCondition.fresh,
+    DateTime? packageExpiry,
     String quantityNote = '1 phần',
   }) async {
+    if (method == null && guide.defaultMethod != null) {
+      method = guide.defaultMethod;
+    }
+    if (_isConnected && guide.id > 0 && method != null && method.id > 0) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/storage/items'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'device_id': deviceId,
+              'food_id': guide.id,
+              'method_id': method.id,
+              'initial_condition': initialCondition.apiValue,
+              if (packageExpiry != null)
+                'package_expiry':
+                    '${packageExpiry.year.toString().padLeft(4, '0')}-'
+                    '${packageExpiry.month.toString().padLeft(2, '0')}-'
+                    '${packageExpiry.day.toString().padLeft(2, '0')}',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception('Không lưu được thực phẩm (${response.statusCode}): $body');
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      if (decoded['requires_sensory_check'] == true) {
+        return PantryAddResult(
+          requiresSensoryCheck: true,
+          spoilageSigns: List<String>.from(decoded['spoilage_signs'] ?? const []),
+        );
+      }
+      final itemJson = decoded['item'];
+      if (itemJson is! Map<String, dynamic>) {
+        throw const FormatException('Phản hồi lưu thực phẩm không hợp lệ');
+      }
+      final item = PantryItem.fromStorageApiJson(itemJson, guide: guide);
+      _pantryItems.insert(0, item);
+      notifyListeners();
+      await _savePantryItems();
+      return PantryAddResult(item: item);
+    }
+
+    if (initialCondition == InitialFoodCondition.overnightOut) {
+      return PantryAddResult(
+        requiresSensoryCheck: true,
+        spoilageSigns: guide.spoilageSigns,
+      );
+    }
     final item = PantryItem.fromFoodGuide(
       guide,
       method: method,
       overrideZone: overrideZone,
+      initialCondition: initialCondition,
+      packageExpiry: packageExpiry,
       quantityNote: quantityNote,
     );
     _pantryItems.insert(0, item);
     notifyListeners();
     await _savePantryItems();
+    return PantryAddResult(item: item);
   }
 
-  Future<void> addMultipleDetectedToPantry(
+  Future<List<PantryAddResult>> addMultipleDetectedToPantry(
     List<DetectedFoodItem> detectedItems,
+    {
+      required InitialFoodCondition initialCondition,
+      DateTime? packageExpiry,
+    }
   ) async {
+    final results = <PantryAddResult>[];
     for (final d in detectedItems) {
       if (!d.selectedForPantry) continue;
       final guide = d.matchedGuide ?? await resolveFoodGuide(d.detectedName);
-      final item = PantryItem.fromFoodGuide(guide);
-      _pantryItems.insert(0, item);
+      d.matchedGuide = guide;
+      results.add(
+        await addFoodToPantry(
+          guide,
+          initialCondition: initialCondition,
+          packageExpiry: packageExpiry,
+        ),
+      );
     }
     notifyListeners();
-    await _savePantryItems();
+    return results;
   }
 
   /// Nút 1 chạm "Cấp đông" phong cách NoWaste: chuyển sang phương pháp ngăn đông & gia hạn ngày dùng
@@ -482,16 +680,44 @@ class FoodApiService extends ChangeNotifier {
     final current = _pantryItems[idx];
     final guide = await resolveGuideForPantryItem(current);
     final freezerMethod = guide.freezerMethod;
+    if (freezerMethod == null) {
+      throw StateError('Không có phương pháp cấp đông cho ${guide.name}');
+    }
 
-    final newShelfText = freezerMethod?.shelfLifeText ?? '30 - 45 ngày';
+    if (_isConnected && current.storageId != null) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .patch(
+            Uri.parse('$_baseUrl/storage/items/${current.storageId}')
+                .replace(queryParameters: {'device_id': deviceId}),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'method_id': freezerMethod.id}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception('Không chuyển được món vào ngăn đông: $body');
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final itemJson = decoded['item'] as Map<String, dynamic>;
+      final updated =
+          PantryItem.fromStorageApiJson(itemJson, guide: guide);
+      _pantryItems[idx] = updated;
+      _totalXp = (decoded['total_xp'] as num?)?.toInt() ?? _totalXp;
+      await _preferences.setInt(_kTotalXpKey, _totalXp);
+      notifyListeners();
+      await _savePantryItems();
+      return updated;
+    }
+
+    final newShelfText = freezerMethod.shelfLifeText;
     final newDays = parseShelfLifeDays(newShelfText);
     final now = DateTime.now();
 
     final updated = current.copyWith(
-      methodId: freezerMethod?.id ?? current.methodId,
-      methodLabel: freezerMethod?.methodLabel ?? 'Ngăn đông (cấp đông nhanh)',
-      storageZoneText: freezerMethod?.storageZone ?? 'Ngăn đông (-18°C)',
-      zoneType: StorageZoneType.freezer,
+      methodId: freezerMethod.id,
+      methodLabel: freezerMethod.methodLabel,
+      storageZoneText: freezerMethod.storageZone,
       shelfLifeText: newShelfText,
       totalShelfLifeDays: newDays,
       addedAt: now,
@@ -510,9 +736,89 @@ class FoodApiService extends ChangeNotifier {
   ) async {
     final idx = _pantryItems.indexWhere((i) => i.uid == uid);
     if (idx < 0) return;
+    final current = _pantryItems[idx];
+    if (_isConnected && current.storageId != null) {
+      if (newStatus == PantryItemStatus.active ||
+          newStatus == PantryItemStatus.safe ||
+          newStatus == PantryItemStatus.useSoon ||
+          newStatus == PantryItemStatus.expired) {
+        throw StateError('Không thể đặt lại trạng thái kho qua ứng dụng');
+      }
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .patch(
+            Uri.parse('$_baseUrl/storage/items/${current.storageId}')
+                .replace(queryParameters: {'device_id': deviceId}),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'status': newStatus.name}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception('Không cập nhật được món trong kho: $body');
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final itemJson = decoded['item'] as Map<String, dynamic>;
+      _pantryItems[idx] = PantryItem.fromStorageApiJson(
+        itemJson,
+        guide: _guideForId(current.foodId),
+      );
+      _totalXp = (decoded['total_xp'] as num?)?.toInt() ?? _totalXp;
+      await _preferences.setInt(_kTotalXpKey, _totalXp);
+      notifyListeners();
+      await _savePantryItems();
+      return;
+    }
     _pantryItems[idx] = _pantryItems[idx].copyWith(status: newStatus);
     notifyListeners();
     await _savePantryItems();
+  }
+
+  Future<Map<String, dynamic>> checkSensorySigns({
+    required FoodGuide food,
+    required Map<String, bool> answers,
+    required InitialFoodCondition initialCondition,
+  }) async {
+    if (_isConnected && food.id > 0) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/storage/items/sensory-check'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'device_id': deviceId,
+              'food_id': food.id,
+              'answers': answers,
+              'initial_condition': initialCondition.apiValue,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception('Không kiểm tra được dấu hiệu (${response.statusCode}): $body');
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Phản hồi kiểm tra cảm quan không hợp lệ');
+      }
+      return decoded;
+    }
+
+    final hasSigns = answers.values.any((answer) => answer);
+    final shouldDiscard =
+        hasSigns || initialCondition == InitialFoodCondition.overnightOut;
+    final message = hasSigns
+        ? 'Có dấu hiệu hư hỏng. Khuyến nghị loại bỏ thực phẩm.'
+        : initialCondition == InitialFoodCondition.overnightOut
+            ? 'Không thấy dấu hiệu hư hỏng rõ ràng, nhưng cảm quan không thể '
+                'xác nhận an toàn sau khi để ngoài qua đêm. Khuyến nghị loại bỏ.'
+            : 'Không thấy dấu hiệu hư hỏng rõ ràng. Hãy chế biến chín kỹ ngay '
+                'trong hôm nay.';
+    return {
+      'action': shouldDiscard ? 'discard' : 'cook_today',
+      'has_spoilage_signs': hasSigns,
+      'message': message,
+    };
   }
 
   Future<void> removePantryItem(String uid) async {

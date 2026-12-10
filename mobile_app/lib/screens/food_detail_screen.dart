@@ -6,6 +6,7 @@ import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
 import '../widgets/food_illustration.dart';
+import '../widgets/storage_triage_sheet.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   final FoodGuide food;
@@ -261,20 +262,12 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 backgroundColor: AppTokens.tint(AppTokens.primary, 0.14),
                 foregroundColor: AppTokens.primary,
               ),
-              onPressed: () async {
-                await widget.apiService.addFoodToPantry(
-                  widget.food,
-                  method: activeMethod,
-                );
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Đã thêm "${widget.food.name}" vào Kho tủ (${activeMethod?.shelfLifeText ?? ''})',
-                    ),
-                  ),
-                );
-              },
+              onPressed: () => triageAndSaveFood(
+                context,
+                apiService: widget.apiService,
+                food: widget.food,
+                method: activeMethod,
+              ),
               icon: const Icon(Icons.add_rounded, size: 17),
               label: const Text(
                 'Lưu tủ',

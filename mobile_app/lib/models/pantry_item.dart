@@ -39,10 +39,20 @@ enum StorageZoneType {
 
 enum PantryItemStatus {
   active,
+  safe,
+  useSoon,
+  expired,
   consumed,
   discarded;
 
+  bool get isActive =>
+      this == PantryItemStatus.active ||
+      this == PantryItemStatus.safe ||
+      this == PantryItemStatus.useSoon ||
+      this == PantryItemStatus.expired;
+
   static PantryItemStatus fromName(String raw) {
+    if (raw == 'use_soon') return PantryItemStatus.useSoon;
     for (final s in PantryItemStatus.values) {
       if (s.name == raw) return s;
     }
@@ -50,10 +60,27 @@ enum PantryItemStatus {
   }
 }
 
+enum InitialFoodCondition {
+  fresh,
+  roomTempFewHours,
+  overnightOut;
+
+  String get apiValue {
+    switch (this) {
+      case InitialFoodCondition.fresh:
+        return 'fresh';
+      case InitialFoodCondition.roomTempFewHours:
+        return 'room_temp_few_hours';
+      case InitialFoodCondition.overnightOut:
+        return 'overnight_out';
+    }
+  }
+}
+
 enum FreshnessLevel {
-  fresh,   // > 3 ngày
-  soon,    // 1 - 3 ngày
-  urgent,  // <= 0 ngày hoặc hôm nay
+  fresh, // > 3 ngày
+  soon, // 1 - 3 ngày
+  urgent, // <= 0 ngày hoặc hôm nay
 }
 
 /// Phân tích chuỗi thời hạn tiếng Việt từ database (VD: "1 - 2 ngày", "2 - 3 tuần", "3 - 6 tháng")
@@ -106,6 +133,10 @@ class PantryItem {
   final DateTime addedAt;
   final DateTime expiresAt;
   final PantryItemStatus status;
+  final InitialFoodCondition initialCondition;
+  final DateTime? packageExpiry;
+  final bool priorityAlert;
+  final int? storageId;
   final int estimatedValueVnd;
   final String quantityNote;
 
@@ -124,6 +155,10 @@ class PantryItem {
     required this.addedAt,
     required this.expiresAt,
     this.status = PantryItemStatus.active,
+    this.initialCondition = InitialFoodCondition.fresh,
+    this.packageExpiry,
+    this.priorityAlert = false,
+    this.storageId,
     this.estimatedValueVnd = 35000,
     this.quantityNote = '1 phần',
   });
@@ -144,6 +179,12 @@ class PantryItem {
   }
 
   FreshnessLevel get freshnessLevel {
+    if (status == PantryItemStatus.expired || daysRemaining < 0) {
+      return FreshnessLevel.urgent;
+    }
+    if (priorityAlert || status == PantryItemStatus.useSoon) {
+      return FreshnessLevel.urgent;
+    }
     if (daysRemaining <= 1) return FreshnessLevel.urgent;
     if (daysRemaining <= 3) return FreshnessLevel.soon;
     return FreshnessLevel.fresh;
@@ -171,6 +212,9 @@ class PantryItem {
     DateTime? addedAt,
     DateTime? expiresAt,
     PantryItemStatus? status,
+    InitialFoodCondition? initialCondition,
+    DateTime? packageExpiry,
+    bool? priorityAlert,
     String? quantityNote,
   }) {
     return PantryItem(
@@ -188,6 +232,10 @@ class PantryItem {
       addedAt: addedAt ?? this.addedAt,
       expiresAt: expiresAt ?? this.expiresAt,
       status: status ?? this.status,
+      initialCondition: initialCondition ?? this.initialCondition,
+      packageExpiry: packageExpiry ?? this.packageExpiry,
+      priorityAlert: priorityAlert ?? this.priorityAlert,
+      storageId: storageId,
       estimatedValueVnd: estimatedValueVnd,
       quantityNote: quantityNote ?? this.quantityNote,
     );
@@ -198,6 +246,8 @@ class PantryItem {
     PreservationMethod? method,
     StorageZoneType? overrideZone,
     DateTime? addedAt,
+    InitialFoodCondition initialCondition = InitialFoodCondition.fresh,
+    DateTime? packageExpiry,
     String quantityNote = '1 phần',
   }) {
     final selectedMethod = method ?? guide.defaultMethod;
@@ -207,6 +257,25 @@ class PantryItem {
     final shelfText = selectedMethod?.shelfLifeText ?? '3 - 5 ngày';
     final totalDays = parseShelfLifeDays(shelfText);
     final start = addedAt ?? DateTime.now();
+    final conditionDays =
+        initialCondition == InitialFoodCondition.roomTempFewHours
+        ? (totalDays / 2).ceil()
+        : totalDays;
+    final storageDeadline = start.add(Duration(days: conditionDays));
+    final packageDeadline = packageExpiry == null
+        ? null
+        : DateTime(
+            packageExpiry.year,
+            packageExpiry.month,
+            packageExpiry.day,
+            23,
+            59,
+            59,
+          );
+    final estimatedExpiry =
+        packageDeadline == null || storageDeadline.isBefore(packageDeadline)
+        ? storageDeadline
+        : packageDeadline;
 
     return PantryItem(
       uid: '${guide.id}_${DateTime.now().microsecondsSinceEpoch}',
@@ -221,36 +290,93 @@ class PantryItem {
       shelfLifeText: shelfText,
       totalShelfLifeDays: totalDays,
       addedAt: start,
-      expiresAt: start.add(Duration(days: totalDays)),
+      expiresAt: estimatedExpiry,
       status: PantryItemStatus.active,
+      initialCondition: initialCondition,
+      packageExpiry: packageExpiry,
+      priorityAlert: initialCondition == InitialFoodCondition.roomTempFewHours,
       estimatedValueVnd: estimateFoodValueVnd(guide.category),
       quantityNote: quantityNote,
     );
   }
 
+  factory PantryItem.fromStorageApiJson(
+    Map<String, dynamic> json, {
+    FoodGuide? guide,
+  }) {
+    final added =
+        DateTime.tryParse((json['stored_at'] ?? '').toString()) ??
+        DateTime.now();
+    final expires =
+        DateTime.tryParse((json['estimated_expiry'] ?? '').toString()) ??
+        added.add(const Duration(days: 3));
+    final packageExpiry = DateTime.tryParse(
+      (json['package_expiry'] ?? '').toString(),
+    );
+    final rawCondition = (json['initial_condition'] ?? 'fresh').toString();
+    final condition = InitialFoodCondition.values.firstWhere(
+      (value) => value.apiValue == rawCondition,
+      orElse: () => InitialFoodCondition.fresh,
+    );
+    final category = (json['category'] ?? guide?.category ?? 'Rau củ')
+        .toString();
+    final id = (json['id'] as num?)?.toInt();
+    return PantryItem(
+      uid: id == null ? '' : 'storage_$id',
+      storageId: id,
+      foodId: (json['food_id'] as num?)?.toInt() ?? guide?.id ?? 0,
+      foodName: (json['food_name'] ?? guide?.name ?? '').toString(),
+      category: category,
+      thumbnailUrl: guide?.thumbnailUrl,
+      methodId: (json['method_id'] as num?)?.toInt() ?? 0,
+      methodLabel: (json['method_label'] ?? 'Bảo quản tiêu chuẩn').toString(),
+      storageZoneText: (json['storage_zone'] ?? 'Ngăn mát').toString(),
+      zoneType: StorageZoneType.fromStorageZoneText(
+        (json['storage_zone'] ?? 'Ngăn mát').toString(),
+      ),
+      shelfLifeText: (json['shelf_life_text'] ?? '3 ngày').toString(),
+      totalShelfLifeDays: parseShelfLifeDays(
+        (json['shelf_life_text'] ?? '3 ngày').toString(),
+      ),
+      addedAt: added,
+      expiresAt: expires,
+      status: PantryItemStatus.fromName((json['status'] ?? 'safe').toString()),
+      initialCondition: condition,
+      packageExpiry: packageExpiry,
+      priorityAlert: json['priority_alert'] == true,
+      estimatedValueVnd: estimateFoodValueVnd(category),
+    );
+  }
+
   Map<String, dynamic> toJson() => {
-        'uid': uid,
-        'food_id': foodId,
-        'food_name': foodName,
-        'category': category,
-        'thumbnail_url': thumbnailUrl,
-        'method_id': methodId,
-        'method_label': methodLabel,
-        'storage_zone_text': storageZoneText,
-        'zone_type': zoneType.name,
-        'shelf_life_text': shelfLifeText,
-        'total_shelf_life_days': totalShelfLifeDays,
-        'added_at': addedAt.toIso8601String(),
-        'expires_at': expiresAt.toIso8601String(),
-        'status': status.name,
-        'estimated_value_vnd': estimatedValueVnd,
-        'quantity_note': quantityNote,
-      };
+    'uid': uid,
+    'food_id': foodId,
+    'food_name': foodName,
+    'category': category,
+    'thumbnail_url': thumbnailUrl,
+    'method_id': methodId,
+    'method_label': methodLabel,
+    'storage_zone_text': storageZoneText,
+    'zone_type': zoneType.name,
+    'shelf_life_text': shelfLifeText,
+    'total_shelf_life_days': totalShelfLifeDays,
+    'added_at': addedAt.toIso8601String(),
+    'expires_at': expiresAt.toIso8601String(),
+    'status': status.name,
+    'initial_condition': initialCondition.apiValue,
+    'package_expiry': packageExpiry?.toIso8601String(),
+    'priority_alert': priorityAlert,
+    'storage_id': storageId,
+    'estimated_value_vnd': estimatedValueVnd,
+    'quantity_note': quantityNote,
+  };
 
   factory PantryItem.fromJson(Map<String, dynamic> json) {
-    final added = DateTime.tryParse((json['added_at'] ?? '').toString()) ??
+    final added =
+        DateTime.tryParse((json['added_at'] ?? '').toString()) ??
         DateTime.now();
-    final expires = DateTime.tryParse((json['expires_at'] ?? '').toString()) ??
+    final expires =
+        DateTime.tryParse((json['expires_at'] ?? '').toString()) ??
         added.add(const Duration(days: 3));
     return PantryItem(
       uid: (json['uid'] ?? '').toString(),
@@ -261,15 +387,26 @@ class PantryItem {
       methodId: (json['method_id'] as num?)?.toInt() ?? 0,
       methodLabel: (json['method_label'] ?? 'Bảo quản tiêu chuẩn').toString(),
       storageZoneText: (json['storage_zone_text'] ?? 'Ngăn mát').toString(),
-      zoneType:
-          StorageZoneType.fromName((json['zone_type'] ?? 'fridge').toString()),
+      zoneType: StorageZoneType.fromName(
+        (json['zone_type'] ?? 'fridge').toString(),
+      ),
       shelfLifeText: (json['shelf_life_text'] ?? '3 ngày').toString(),
-      totalShelfLifeDays:
-          (json['total_shelf_life_days'] as num?)?.toInt() ?? 3,
+      totalShelfLifeDays: (json['total_shelf_life_days'] as num?)?.toInt() ?? 3,
       addedAt: added,
       expiresAt: expires,
-      status:
-          PantryItemStatus.fromName((json['status'] ?? 'active').toString()),
+      status: PantryItemStatus.fromName(
+        (json['status'] ?? 'active').toString(),
+      ),
+      initialCondition: InitialFoodCondition.values.firstWhere(
+        (value) =>
+            value.apiValue == (json['initial_condition'] ?? 'fresh').toString(),
+        orElse: () => InitialFoodCondition.fresh,
+      ),
+      packageExpiry: DateTime.tryParse(
+        (json['package_expiry'] ?? '').toString(),
+      ),
+      priorityAlert: json['priority_alert'] == true,
+      storageId: (json['storage_id'] as num?)?.toInt(),
       estimatedValueVnd:
           (json['estimated_value_vnd'] as num?)?.toInt() ?? 35000,
       quantityNote: (json['quantity_note'] ?? '1 phần').toString(),

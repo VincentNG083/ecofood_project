@@ -5,6 +5,7 @@ import '../models/food_guide.dart';
 import '../models/pantry_item.dart';
 import '../services/food_api_service.dart';
 import '../screens/food_scanner_screen.dart';
+import 'storage_triage_sheet.dart';
 
 /// Bottom Sheet từ nút '+' giữa thanh điều hướng (NoWaste pattern)
 Future<void> showAddFoodActionSheet(
@@ -178,7 +179,6 @@ Future<void> showManualAddPantryDialog(
   BuildContext context, {
   required FoodApiService apiService,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
   final nameCtrl = TextEditingController();
   final qtyCtrl = TextEditingController(text: '1 phần');
   StorageZoneType selectedZone = StorageZoneType.fridge;
@@ -284,8 +284,9 @@ Future<void> showManualAddPantryDialog(
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.radiusMd,
+                            ),
                           ),
                         ),
                         icon: const Icon(Icons.add_rounded),
@@ -296,29 +297,24 @@ Future<void> showManualAddPantryDialog(
                         onPressed: () async {
                           final rawName = nameCtrl.text.trim();
                           if (rawName.isEmpty) return;
-                          final guide =
-                              await apiService.resolveFoodGuide(rawName);
-                          final matchedMethod = selectedZone ==
-                                  StorageZoneType.freezer
+                          final guide = await apiService.resolveFoodGuide(
+                            rawName,
+                          );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          final matchedMethod =
+                              selectedZone == StorageZoneType.freezer
                               ? (guide.freezerMethod ?? guide.defaultMethod)
                               : guide.defaultMethod;
-
-                          await apiService.addFoodToPantry(
-                            guide,
+                          await triageAndSaveFood(
+                            context,
+                            apiService: apiService,
+                            food: guide,
                             method: matchedMethod,
                             overrideZone: selectedZone,
                             quantityNote: qtyCtrl.text.trim().isEmpty
                                 ? '1 phần'
                                 : qtyCtrl.text.trim(),
-                          );
-                          if (!ctx.mounted) return;
-                          Navigator.pop(ctx);
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Đã thêm "${guide.name}" vào ${selectedZone.label}',
-                              ),
-                            ),
                           );
                         },
                       ),
