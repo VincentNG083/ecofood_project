@@ -179,156 +179,174 @@ Future<void> showManualAddPantryDialog(
   BuildContext context, {
   required FoodApiService apiService,
 }) {
-  final nameCtrl = TextEditingController();
-  final qtyCtrl = TextEditingController(text: '1 phần');
-  StorageZoneType selectedZone = StorageZoneType.fridge;
-
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (sheetCtx) {
-      return StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final quickFoods = apiService.allCachedFoods;
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
+    builder: (_) =>
+        _ManualAddPantrySheet(apiService: apiService, parentContext: context),
+  );
+}
+
+class _ManualAddPantrySheet extends StatefulWidget {
+  const _ManualAddPantrySheet({
+    required this.apiService,
+    required this.parentContext,
+  });
+
+  final FoodApiService apiService;
+  final BuildContext parentContext;
+
+  @override
+  State<_ManualAddPantrySheet> createState() => _ManualAddPantrySheetState();
+}
+
+class _ManualAddPantrySheetState extends State<_ManualAddPantrySheet> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _quantityController = TextEditingController(
+    text: '1 phần',
+  );
+  StorageZoneType _selectedZone = StorageZoneType.fridge;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _quantityController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveFood() async {
+    final rawName = _nameController.text.trim();
+    if (rawName.isEmpty) return;
+
+    final guide = await widget.apiService.resolveFoodGuide(rawName);
+    if (!mounted || !widget.parentContext.mounted) return;
+
+    final selectedZone = _selectedZone;
+    final quantityNote = _quantityController.text.trim().isEmpty
+        ? '1 phần'
+        : _quantityController.text.trim();
+    Navigator.pop(context);
+
+    final matchedMethod = selectedZone == StorageZoneType.freezer
+        ? (guide.freezerMethod ?? guide.defaultMethod)
+        : guide.defaultMethod;
+    await triageAndSaveFood(
+      widget.parentContext,
+      apiService: widget.apiService,
+      food: guide,
+      method: matchedMethod,
+      overrideZone: selectedZone,
+      quantityNote: quantityNote,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final quickFoods = widget.apiService.allCachedFoods;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Thêm thực phẩm vào Kho tủ',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Thêm thực phẩm vào Kho tủ',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (quickFoods.isNotEmpty) ...[
-                      Text(
-                        'Chọn nhanh từ dữ liệu ECOFOOD:',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTokens.subtextOf(ctx),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: quickFoods.map((FoodGuide f) {
-                          return ActionChip(
-                            label: Text(f.name),
-                            onPressed: () {
-                              nameCtrl.text = f.name;
-                              setModalState(() {});
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tên thực phẩm',
-                        hintText: 'VD: Thịt ba chỉ heo, Rau muống...',
-                        prefixIcon: Icon(Icons.restaurant_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: qtyCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Số lượng / ghi chú',
-                        hintText: 'VD: 500g, 1 bó, 10 quả...',
-                        prefixIcon: Icon(Icons.scale_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Vị trí cất trữ:',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppTokens.subtextOf(ctx),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: StorageZoneType.values.map((zone) {
-                        final selected = selectedZone == zone;
-                        return ChoiceChip(
-                          label: Text(zone.label),
-                          selected: selected,
-                          onSelected: (_) =>
-                              setModalState(() => selectedZone = zone),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTokens.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppTokens.radiusMd,
-                            ),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text(
-                          'Lưu vào Kho tủ',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        onPressed: () async {
-                          final rawName = nameCtrl.text.trim();
-                          if (rawName.isEmpty) return;
-                          final guide = await apiService.resolveFoodGuide(
-                            rawName,
-                          );
-                          if (!ctx.mounted) return;
-                          Navigator.pop(ctx);
-                          final matchedMethod =
-                              selectedZone == StorageZoneType.freezer
-                              ? (guide.freezerMethod ?? guide.defaultMethod)
-                              : guide.defaultMethod;
-                          await triageAndSaveFood(
-                            context,
-                            apiService: apiService,
-                            food: guide,
-                            method: matchedMethod,
-                            overrideZone: selectedZone,
-                            quantityNote: qtyCtrl.text.trim().isEmpty
-                                ? '1 phần'
-                                : qtyCtrl.text.trim(),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 12),
+              if (quickFoods.isNotEmpty) ...[
+                Text(
+                  'Chọn nhanh từ dữ liệu ECOFOOD:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTokens.subtextOf(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: quickFoods.map((FoodGuide food) {
+                    return ActionChip(
+                      label: Text(food.name),
+                      onPressed: () {
+                        _nameController.text = food.name;
+                        setState(() {});
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Tên thực phẩm',
+                  hintText: 'VD: Thịt ba chỉ heo, Rau muống...',
+                  prefixIcon: Icon(Icons.restaurant_rounded),
                 ),
               ),
-            ),
-          );
-        },
-      );
-    },
-  ).whenComplete(() {
-    nameCtrl.dispose();
-    qtyCtrl.dispose();
-  });
+              const SizedBox(height: 12),
+              TextField(
+                controller: _quantityController,
+                decoration: const InputDecoration(
+                  labelText: 'Số lượng / ghi chú',
+                  hintText: 'VD: 500g, 1 bó, 10 quả...',
+                  prefixIcon: Icon(Icons.scale_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Vị trí cất trữ:',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppTokens.subtextOf(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: StorageZoneType.values.map((zone) {
+                  return ChoiceChip(
+                    label: Text(zone.label),
+                    selected: _selectedZone == zone,
+                    onSelected: (_) => setState(() => _selectedZone = zone),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTokens.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
+                    'Lưu vào Kho tủ',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  onPressed: _saveFood,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

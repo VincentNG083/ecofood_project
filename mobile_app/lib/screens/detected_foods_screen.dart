@@ -297,12 +297,7 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
                                 });
                               },
                             ),
-                            FoodArtworkAvatar(
-                              foodName: item.detectedName,
-                              category: guide?.category ?? 'Thực phẩm',
-                              size: 44,
-                              borderRadius: 12,
-                            ),
+                            _buildDetectedFoodImage(item, guide),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -413,6 +408,24 @@ class _DetectedFoodsScreenState extends State<DetectedFoodsScreen> {
             }),
         ],
       ),
+    );
+  }
+
+  Widget _buildDetectedFoodImage(DetectedFoodItem item, FoodGuide? guide) {
+    final thumbnailUrl = guide?.thumbnailUrl;
+    final hasDatabaseImage =
+        guide != null &&
+        guide.id > 0 &&
+        thumbnailUrl != null &&
+        thumbnailUrl.trim().isNotEmpty;
+
+    return FoodArtworkAvatar(
+      foodName: hasDatabaseImage ? item.detectedName : 'Cà rốt',
+      category: hasDatabaseImage ? guide.category : 'Rau củ',
+      thumbnailUrl: hasDatabaseImage ? thumbnailUrl : null,
+      size: 44,
+      borderRadius: 12,
+      preferVector: !hasDatabaseImage,
     );
   }
 }

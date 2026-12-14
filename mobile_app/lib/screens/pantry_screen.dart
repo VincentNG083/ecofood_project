@@ -62,16 +62,13 @@ class _PantryScreenState extends State<PantryScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: AppTokens.tint(AppTokens.primary, 0.14),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.eco_rounded,
-                color: AppTokens.primary,
-                size: 20,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: Image.asset(
+                'assets/brand/ecofood_logo.jpg',
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 9),

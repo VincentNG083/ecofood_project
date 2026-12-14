@@ -101,7 +101,10 @@ class FoodApiService extends ChangeNotifier {
   Future<void> _initialize() async {
     final savedUrl = await _preferences.getString(_kBaseUrlKey);
     if (savedUrl != null && savedUrl.trim().isNotEmpty) {
-      _baseUrl = savedUrl.trim();
+      _baseUrl = _normalizeBaseUrl(savedUrl);
+      if (_baseUrl != savedUrl.trim()) {
+        await _preferences.setString(_kBaseUrlKey, _baseUrl);
+      }
     }
 
     _totalXp = (await _preferences.getInt(_kTotalXpKey)) ?? 0;
@@ -141,12 +144,23 @@ class FoodApiService extends ChangeNotifier {
   }
 
   Future<void> updateBaseUrl(String newUrl) async {
-    final cleaned = newUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (cleaned.isEmpty) return;
-    _baseUrl = cleaned.startsWith('http') ? cleaned : 'http://$cleaned';
+    _baseUrl = _normalizeBaseUrl(newUrl);
+    if (_baseUrl.isEmpty) return;
     await _preferences.setString(_kBaseUrlKey, _baseUrl);
     await fetchFoods();
     await syncUserXpFromBackend();
+  }
+
+  String _normalizeBaseUrl(String value) {
+    final cleaned = value.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleaned.isEmpty) return '';
+
+    final url = cleaned.startsWith('http') ? cleaned : 'http://$cleaned';
+    final uri = Uri.parse(url);
+    if (uri.host.endsWith('.onrender.com') && uri.scheme == 'http') {
+      return uri.replace(scheme: 'https').toString();
+    }
+    return url;
   }
 
   /// Kích hoạt dữ liệu mẫu giống hệt seed.py nếu người dùng muốn chạy demo khi chưa bật Server

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'services/food_api_service.dart';
 import 'screens/main_shell_screen.dart';
 
@@ -10,12 +11,12 @@ void main() {
 /// Hệ thống Design Tokens theo phong cách NoWaste: Sage Mist & Nordic Pantry
 class AppTokens {
   // Brand & Semantic Colors
-  static const Color primary = Color(0xFF1F6E58);       // Xanh lá xô thơm đậm
-  static const Color primaryLight = Color(0xFF34A081);  // Xanh lá tươi
-  static const Color primaryDark = Color(0xFF144D3D);   // Xanh rừng sâu
-  static const Color secondary = Color(0xFF0284C7);     // Xanh băng ngăn đông
-  static const Color fridgeMint = Color(0xFF0F9D7E);    // Xanh bạc hà ngăn mát
-  static const Color pantryAmber = Color(0xFFD97706);   // Vàng cát tủ khô
+  static const Color primary = Color(0xFF1F6E58); // Xanh lá xô thơm đậm
+  static const Color primaryLight = Color(0xFF34A081); // Xanh lá tươi
+  static const Color primaryDark = Color(0xFF144D3D); // Xanh rừng sâu
+  static const Color secondary = Color(0xFF0284C7); // Xanh băng ngăn đông
+  static const Color fridgeMint = Color(0xFF0F9D7E); // Xanh bạc hà ngăn mát
+  static const Color pantryAmber = Color(0xFFD97706); // Vàng cát tủ khô
 
   // Freshness Traffic Light Colors
   static const Color freshGreen = Color(0xFF15803D);
@@ -55,24 +56,24 @@ class AppTokens {
 
   static Color surfaceOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? darkSurface
-          : lightSurface;
+      ? darkSurface
+      : lightSurface;
 
   static Color cardOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkCard : lightCard;
 
   static Color borderOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? darkBorder
-          : lightBorder;
+      ? darkBorder
+      : lightBorder;
 
   static Color textOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkText : lightText;
 
   static Color subtextOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? darkSubtext
-          : lightSubtext;
+      ? darkSubtext
+      : lightSubtext;
 
   static ThemeData buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -112,16 +113,8 @@ class AppTokens {
           fontSize: 15.5,
           fontWeight: FontWeight.w700,
         ),
-        bodyMedium: TextStyle(
-          color: text,
-          fontSize: 14,
-          height: 1.5,
-        ),
-        bodySmall: TextStyle(
-          color: subtext,
-          fontSize: 12.5,
-          height: 1.4,
-        ),
+        bodyMedium: TextStyle(color: text, fontSize: 14, height: 1.5),
+        bodySmall: TextStyle(color: subtext, fontSize: 12.5, height: 1.4),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
@@ -153,8 +146,10 @@ class AppTokens {
         filled: true,
         fillColor: surface,
         hintStyle: TextStyle(color: subtext, fontSize: 13.5),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
           borderSide: BorderSide(color: border),
@@ -176,9 +171,7 @@ class AppTokens {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
@@ -206,7 +199,7 @@ class _EcofoodAppState extends State<EcofoodApp> {
       animation: _apiService,
       builder: (context, _) {
         return MaterialApp(
-          title: 'ECOFOOD - Quản lý & Bảo quản thực phẩm',
+          title: 'ECOFOOD',
           debugShowCheckedModeBanner: false,
           themeMode: _apiService.themeMode,
           theme: AppTokens.buildTheme(Brightness.light),

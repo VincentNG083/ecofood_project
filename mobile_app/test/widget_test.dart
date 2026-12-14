@@ -6,6 +6,7 @@ import 'package:mobile_app/screens/calendar_screen.dart';
 import 'package:mobile_app/screens/detected_foods_screen.dart';
 import 'package:mobile_app/screens/food_detail_screen.dart';
 import 'package:mobile_app/services/food_api_service.dart';
+import 'package:mobile_app/widgets/scan_action_sheet.dart';
 import 'package:mobile_app/widgets/storage_triage_sheet.dart';
 
 class _FakeFoodApiService extends Fake implements FoodApiService {}
@@ -48,7 +49,103 @@ class _BatchExpiryFakeApiService extends Fake implements FoodApiService {
   }
 }
 
+class _ManualAddFakeApiService extends Fake implements FoodApiService {
+  @override
+  List<FoodGuide> get allCachedFoods => const [];
+}
+
 void main() {
+  testWidgets('Detected food uses its database thumbnail when available', (
+    WidgetTester tester,
+  ) async {
+    const food = FoodGuide(
+      id: 11,
+      name: 'Rau muống',
+      category: 'Rau củ',
+      thumbnailUrl: 'https://example.test/rau-muong.jpg',
+      methods: [],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DetectedFoodsScreen(
+          apiService: _FakeFoodApiService(),
+          isReceiptMode: false,
+          detectedItems: [
+            DetectedFoodItem(detectedName: food.name, matchedGuide: food),
+          ],
+        ),
+      ),
+    );
+
+    final image = tester.widget<Image>(find.byType(Image).first);
+    expect(
+      image.image,
+      isA<NetworkImage>().having(
+        (provider) => provider.url,
+        'url',
+        food.thumbnailUrl,
+      ),
+    );
+  });
+
+  testWidgets('Detected food without database match uses carrot artwork', (
+    WidgetTester tester,
+  ) async {
+    const fallbackGuide = FoodGuide(
+      id: 0,
+      name: 'Thực phẩm lạ',
+      category: 'Chưa phân loại',
+      methods: [],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DetectedFoodsScreen(
+          apiService: _FakeFoodApiService(),
+          isReceiptMode: false,
+          detectedItems: [
+            DetectedFoodItem(
+              detectedName: fallbackGuide.name,
+              matchedGuide: fallbackGuide,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Dismiss manual add sheet while editing note', (
+    WidgetTester tester,
+  ) async {
+    final apiService = _ManualAddFakeApiService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                showManualAddPantryDialog(context, apiService: apiService),
+            child: const Text('Open manual add'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open manual add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).last);
+    await tester.enterText(find.byType(TextField).last, '500g');
+    await tester.pump();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Checklist starts unchecked after reopening food detail', (
     WidgetTester tester,
   ) async {
@@ -59,9 +156,7 @@ void main() {
       storageZone: 'Ngăn mát',
       shelfLifeText: '2 - 3 ngày',
       isDefault: true,
-      steps: [
-        PreservationStep(stepNumber: 1, instruction: 'Cho vào hộp sạch'),
-      ],
+      steps: [PreservationStep(stepNumber: 1, instruction: 'Cho vào hộp sạch')],
     );
     const food = FoodGuide(
       id: 1,
@@ -79,10 +174,8 @@ void main() {
               Navigator.push(
                 context,
                 MaterialPageRoute<void>(
-                  builder: (_) => FoodDetailScreen(
-                    food: food,
-                    apiService: apiService,
-                  ),
+                  builder: (_) =>
+                      FoodDetailScreen(food: food, apiService: apiService),
                 ),
               );
             },

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -24,6 +26,9 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
   final ImagePicker _picker = ImagePicker();
   Uint8List? _imageBytes;
   bool _isAnalyzing = false;
+  final Stopwatch _analysisStopwatch = Stopwatch();
+  Timer? _analysisTimer;
+  Duration _analysisElapsed = Duration.zero;
 
   Future<void> _pickAndAnalyze(ImageSource source) async {
     final XFile? file = await _picker.pickImage(
@@ -37,6 +42,15 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
     setState(() {
       _imageBytes = bytes;
       _isAnalyzing = true;
+      _analysisElapsed = Duration.zero;
+    });
+    _analysisStopwatch
+      ..reset()
+      ..start();
+    _analysisTimer?.cancel();
+    _analysisTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _analysisElapsed = _analysisStopwatch.elapsed);
     });
 
     try {
@@ -45,6 +59,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
         isReceiptMode: widget.isReceiptMode,
       );
       if (!mounted) return;
+      _stopAnalysisTimer();
       setState(() => _isAnalyzing = false);
 
       Navigator.of(context).pushReplacement(
@@ -59,6 +74,7 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      _stopAnalysisTimer();
       setState(() => _isAnalyzing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -69,17 +85,30 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
     }
   }
 
+  void _stopAnalysisTimer() {
+    _analysisTimer?.cancel();
+    _analysisTimer = null;
+    _analysisStopwatch.stop();
+    setState(() => _analysisElapsed = _analysisStopwatch.elapsed);
+  }
+
+  @override
+  void dispose() {
+    _analysisTimer?.cancel();
+    _analysisStopwatch.stop();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final accent =
-        widget.isReceiptMode ? AppTokens.secondary : AppTokens.primary;
+    final accent = widget.isReceiptMode
+        ? AppTokens.secondary
+        : AppTokens.primary;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.isReceiptMode
-              ? 'Quét hóa đơn siêu thị'
-              : 'Chụp bàn thực phẩm',
+          widget.isReceiptMode ? 'Quét hóa đơn siêu thị' : 'Chụp bàn thực phẩm',
         ),
       ),
       body: Padding(
@@ -114,56 +143,87 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                 decoration: BoxDecoration(
                   color: AppTokens.cardOf(context),
                   borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-                  border:
-                      Border.all(color: AppTokens.borderOf(context), width: 1.5),
+                  border: Border.all(
+                    color: AppTokens.borderOf(context),
+                    width: 1.5,
+                  ),
                 ),
                 child: _isAnalyzing
                     ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          if (_imageBytes != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                height: 110,
+                                width: double.infinity,
+                                child: Image.memory(
+                                  _imageBytes!,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           CircularProgressIndicator(color: accent),
                           const SizedBox(height: 14),
                           const Text(
                             'Gemini Vision AI đang phân tích hình ảnh...',
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        ],
-                      )
-                    : _imageBytes != null
-                        ? ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.radiusLg),
-                            child: Image.memory(
-                              _imageBytes!,
-                              fit: BoxFit.contain,
-                            ),
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(18),
-                                decoration: BoxDecoration(
-                                  color: AppTokens.tint(accent, 0.12),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  widget.isReceiptMode
-                                      ? Icons.receipt_long_rounded
-                                      : Icons.dining_rounded,
-                                  size: 52,
-                                  color: accent,
-                                ),
+                              Icon(
+                                Icons.timer_outlined,
+                                size: 17,
+                                color: AppTokens.subtextOf(context),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(width: 6),
                               Text(
-                                'Chọn chụp bằng Camera hoặc tải ảnh từ máy',
+                                'Thời gian xử lý API: ${_formatElapsed(_analysisElapsed)}',
                                 style: TextStyle(
+                                  fontSize: 13,
                                   color: AppTokens.subtextOf(context),
                                 ),
                               ),
                             ],
                           ),
+                        ],
+                      )
+                    : _imageBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+                        child: Image.memory(_imageBytes!, fit: BoxFit.contain),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: AppTokens.tint(accent, 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              widget.isReceiptMode
+                                  ? Icons.receipt_long_rounded
+                                  : Icons.dining_rounded,
+                              size: 52,
+                              color: accent,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Chọn chụp bằng Camera hoặc tải ảnh từ máy',
+                            style: TextStyle(
+                              color: AppTokens.subtextOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ),
             const SizedBox(height: 18),
@@ -215,4 +275,8 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
       ),
     );
   }
+
+  String _formatElapsed(Duration elapsed) =>
+      '${elapsed.inMinutes.toString().padLeft(2, '0')}:'
+      '${(elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
 }

@@ -1,11 +1,11 @@
 {
-    "name": "mobile_app",
-    "short_name": "mobile_app",
+    "name": "ECOFOOD",
+    "short_name": "ECOFOOD",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ECOFOOD - Hướng dẫn bảo quản và quản lý thực phẩm.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
