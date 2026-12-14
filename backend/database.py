@@ -1,20 +1,39 @@
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker
+from dotenv import load_dotenv
 
-# Đường dẫn file SQLite lưu trữ cục bộ trong thư mục backend
-SQLALCHEMY_DATABASE_URL = URL.create(
-    "sqlite",
-    database=str(Path(__file__).resolve().with_name("ecofood.db")),
-)
+load_dotenv(Path(__file__).resolve().with_name(".env"))
 
-# Khởi tạo SQLAlchemy engine cho SQLite
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
-)
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if DATABASE_URL:
+    SQLALCHEMY_DATABASE_URL = DATABASE_URL
+    if SQLALCHEMY_DATABASE_URL.startswith("postgres://"):
+        SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace(
+            "postgres://",
+            "postgresql+psycopg://",
+            1,
+        )
+    elif SQLALCHEMY_DATABASE_URL.startswith("postgresql://"):
+        SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace(
+            "postgresql://",
+            "postgresql+psycopg://",
+            1,
+        )
+    engine = create_engine(
+        SQLALCHEMY_DATABASE_URL,
+        pool_pre_ping=True,
+    )
+else:
+    SQLALCHEMY_DATABASE_URL = f"sqlite:///{Path(__file__).resolve().with_name('ecofood.db')}"
+    engine = create_engine(
+        SQLALCHEMY_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+    )
 
 # Tạo SessionLocal để tương tác với cơ sở dữ liệu trong các API request
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
