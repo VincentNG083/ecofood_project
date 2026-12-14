@@ -4,10 +4,22 @@ import 'package:mobile_app/models/food_guide.dart';
 import 'package:mobile_app/models/pantry_item.dart';
 import 'package:mobile_app/screens/calendar_screen.dart';
 import 'package:mobile_app/screens/detected_foods_screen.dart';
+import 'package:mobile_app/screens/food_detail_screen.dart';
 import 'package:mobile_app/services/food_api_service.dart';
 import 'package:mobile_app/widgets/storage_triage_sheet.dart';
 
 class _FakeFoodApiService extends Fake implements FoodApiService {}
+
+class _ChecklistFakeApiService extends Fake implements FoodApiService {
+  @override
+  Future<Map<String, dynamic>> completeTask({
+    required int foodId,
+    required int methodId,
+    required List<int> completedStepNumbers,
+  }) async {
+    return {'already_completed': false, 'xp_awarded': 5, 'total_xp': 5};
+  }
+}
 
 class _CalendarFakeApiService extends Fake implements FoodApiService {
   _CalendarFakeApiService(this.items);
@@ -37,6 +49,64 @@ class _BatchExpiryFakeApiService extends Fake implements FoodApiService {
 }
 
 void main() {
+  testWidgets('Checklist starts unchecked after reopening food detail', (
+    WidgetTester tester,
+  ) async {
+    const method = PreservationMethod(
+      id: 10,
+      foodId: 1,
+      methodLabel: 'Ngăn mát',
+      storageZone: 'Ngăn mát',
+      shelfLifeText: '2 - 3 ngày',
+      isDefault: true,
+      steps: [
+        PreservationStep(stepNumber: 1, instruction: 'Cho vào hộp sạch'),
+      ],
+    );
+    const food = FoodGuide(
+      id: 1,
+      name: 'Rau mẫu',
+      category: 'Rau củ',
+      methods: [method],
+    );
+    final apiService = _ChecklistFakeApiService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => FoodDetailScreen(
+                    food: food,
+                    apiService: apiService,
+                  ),
+                ),
+              );
+            },
+            child: const Text('Mở món'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mở món'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+
+    Navigator.of(tester.element(find.byType(FoodDetailScreen))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mở món'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+  });
+
   testWidgets('Scanned foods keep separate package expiry dates', (
     WidgetTester tester,
   ) async {

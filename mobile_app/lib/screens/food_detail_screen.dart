@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
 import '../models/food_guide.dart';
@@ -27,7 +26,6 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
   final Set<String> _completedStepKeys = {};
-  final SharedPreferencesAsync _checklist = SharedPreferencesAsync();
 
   @override
   void initState() {
@@ -41,29 +39,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       idx = widget.food.methods.indexWhere((m) => m.isDefault);
     }
     _selectedMethodIndex = idx >= 0 ? idx : 0;
-    unawaited(_loadChecklist());
   }
 
   String _stepKey(PreservationMethod method, PreservationStep step) =>
       '${widget.food.id}:${method.id}:${step.stepNumber}';
-
-  Future<void> _loadChecklist() async {
-    final savedKeys = <String>{};
-    for (final method in widget.food.methods) {
-      for (final step in method.steps) {
-        final key = _stepKey(method, step);
-        if ((await _checklist.getBool(key)) ?? false) {
-          savedKeys.add(key);
-        }
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _completedStepKeys
-        ..clear()
-        ..addAll(savedKeys);
-    });
-  }
 
   int _completedCount(PreservationMethod method) {
     return method.steps
@@ -517,7 +496,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       _completedStepKeys.remove(key);
                     }
                   });
-                  unawaited(_checklist.setBool(key, nextState));
                   if (!wasComplete && _isMethodComplete(activeMethod)) {
                     unawaited(_submitCompletion(activeMethod));
                   }
