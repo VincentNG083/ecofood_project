@@ -43,10 +43,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         ];
 
         return Scaffold(
-          body: IndexedStack(
-            index: _currentIndex,
-            children: screens,
-          ),
+          body: IndexedStack(index: _currentIndex, children: screens),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerDocked,
           floatingActionButton: SizedBox(
@@ -134,6 +131,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
               spacing: 6,
               runSpacing: 6,
               children: [
+                ActionChip(
+                  label: const Text('Cloud (Render)'),
+                  onPressed: () =>
+                      ctrl.text = 'https://ecofood-project.onrender.com',
+                ),
                 ActionChip(
                   label: const Text('Localhost'),
                   onPressed: () => ctrl.text = 'http://127.0.0.1:8000',

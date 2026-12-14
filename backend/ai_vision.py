@@ -13,9 +13,9 @@ load_dotenv()  # Tự động nạp biến GEMINI_API_KEY từ tệp backend/.en
 
 logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODELS = (
-    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
+    "gemini-4-hydrogen",
 )
 RETRYABLE_GEMINI_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 MAX_ATTEMPTS_PER_MODEL = 2

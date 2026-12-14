@@ -25,11 +25,12 @@ class PantryAddResult {
 class FoodApiService extends ChangeNotifier {
   static const String _kDeviceIdKey = 'ecofood_guest_device_id';
   static const String _kBaseUrlKey = 'ecofood_server_base_url';
+  static const String _kDefaultBaseUrl = 'https://ecofood-project.onrender.com';
   static const String _kPantryItemsKey = 'ecofood_pantry_items_v2';
   static const String _kTotalXpKey = 'ecofood_cached_total_xp';
   static const String _kCompletedMethodsKey = 'ecofood_completed_methods';
 
-  String _baseUrl = 'http://127.0.0.1:8000';
+  String _baseUrl = _kDefaultBaseUrl;
   String get baseUrl => _baseUrl;
 
   ThemeMode _themeMode = ThemeMode.light;
@@ -410,7 +411,7 @@ class FoodApiService extends ChangeNotifier {
       http.MultipartFile.fromBytes('file', imageBytes, filename: 'capture.jpg'),
     );
 
-    final streamed = await req.send().timeout(const Duration(seconds: 25));
+    final streamed = await req.send().timeout(const Duration(seconds: 90));
     final body = await streamed.stream.bytesToString();
 
     if (streamed.statusCode == 200) {
