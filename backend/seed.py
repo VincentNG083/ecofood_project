@@ -184,7 +184,11 @@ REAL_FOOD_DATA = [
                             "để tránh đọng nước gây úng."
                         ),
                         why_note="Độ ẩm dính trên lá thúc đẩy nấm mốc và làm rau nhanh nhớt, thối.",
-                        image_url="https://images.unsplash.com/photo-1518843875459-f738682238a6?w=600",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/water_spinach/step1.jpg"
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
@@ -193,6 +197,11 @@ REAL_FOOD_DATA = [
                             "sau đó cho vào túi nilon đục vài lỗ thoáng khí."
                         ),
                         why_note="Giấy hút ẩm, còn lỗ thoáng khí giúp rau không ẩm nhưng vẫn không héo.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/water_spinach/step2.jpg"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="giấy báo",
@@ -216,6 +225,11 @@ REAL_FOOD_DATA = [
                         instruction=(
                             "Đặt nhẹ nhàng vào hộc đựng rau củ ở đáy tủ lạnh, "
                             "tránh để vật nặng đè lên làm dập lá."
+                        ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/water_spinach/step3.jpg"
                         ),
                     ),
                 ],
@@ -251,7 +265,11 @@ REAL_FOOD_DATA = [
                             "làm củ nhanh mềm héo."
                         ),
                         why_note="Cuống lá tiếp tục hút nước từ củ, nên cắt cuống giúp cà rốt giữ độ giòn lâu.",
-                        image_url="https://images.unsplash.com/photo-1447175008436-054170c2e979?w=600",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/carrot/cool/step1.webp"
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
@@ -260,6 +278,11 @@ REAL_FOOD_DATA = [
                             "rồi cho vào túi zip để ngăn mát."
                         ),
                         why_note="Rửa nước trước khi cất giữ dư ẩm, còn giấy ăn sẽ hấp thụ độ ẩm dư.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/carrot/cool/step2.webp"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khăn khô",
@@ -301,11 +324,21 @@ REAL_FOOD_DATA = [
                             "Gọt vỏ, thái hạt lựu hoặc khoanh tròn rồi chần qua nước sôi 2 phút, "
                             "vớt ngay vào tô nước đá lạnh."
                         ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/carrot/freeze/step1.jpg"
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
                         instruction=(
                             "Để thật ráo nước, dàn đều vào túi zip ép hết khí và bảo quản trong ngăn đông."
+                        ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "vegetables/carrot/freeze/step2.jpg"
                         ),
                         substitutes=[
                             schemas.MaterialSubstitute(
@@ -350,7 +383,11 @@ REAL_FOOD_DATA = [
                             "chống vi khuẩn trên vỏ trứng."
                         ),
                         why_note="Lớp cuticle trên vỏ là hàng rào tự nhiên ngăn vi khuẩn xâm nhập bên trong.",
-                        image_url="https://images.unsplash.com/photo-1506976785307-8732e854ad03?w=600",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "diary_egg/egg/step1.jpg"
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
@@ -359,6 +396,11 @@ REAL_FOOD_DATA = [
                             "để giữ túi khí ổn định."
                         ),
                         why_note="Túi khí nằm ở đầu to; giữ hướng này hạn chế rung lắc và giảm loãng lòng đỏ.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "diary_egg/egg/step2.jpg"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khay",
@@ -376,6 +418,11 @@ REAL_FOOD_DATA = [
                             "để tránh sốc nhiệt khi đóng mở."
                         ),
                         why_note="Nhiệt độ kệ giữa ổn định hơn cánh cửa, hạn chế thay đổi làm trứng kém tươi.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "diary_egg/egg/step3.jpg"
+                        ),
                     ),
                 ],
             ),
@@ -410,6 +457,11 @@ REAL_FOOD_DATA = [
                             "để tránh ám mùi sang thực phẩm khác."
                         ),
                         why_note="Bề mặt khô và bao kín làm chậm vi khuẩn, đồng thời giữ mùi cá không lan.",
+                            image_url=(
+                                "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                                "storage/v1/object/public/food-guides/"
+                                "meat/salmon/cool/step1.jpg"
+                            ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khăn giấy",
@@ -429,10 +481,15 @@ REAL_FOOD_DATA = [
                     schemas.PreservationStep(
                         step_number=2,
                         instruction=(
-                            "Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát "
+                            "Đặt miếng cá lên trên một khay đá viên nhỏ bên trong ngăn mát "
                             "để giữ nhiệt độ luôn sát 0°C."
                         ),
                         why_note="Cá là thịt mềm, dễ hỏng; duy trì quanh 0°C làm chậm hư hỏng đáng kể.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/salmon/cool/step2.jpg"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khay đá viên",
@@ -457,7 +514,12 @@ REAL_FOOD_DATA = [
                     schemas.PreservationStep(
                         step_number=1,
                         instruction=(
-                            "Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không."
+                            "Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không và bỏ vào ngăn đông."
+                        ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/salmon/freeze/step1.jpg"
                         ),
                         substitutes=[
                             schemas.MaterialSubstitute(
@@ -474,6 +536,11 @@ REAL_FOOD_DATA = [
                         instruction=(
                             "Khi dùng, chuyển cá xuống ngăn mát rã đông từ từ qua đêm trước khi chế biến."
                         ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/salmon/freeze/step2.jpg"
+                        )
                     ),
                 ],
             ),
