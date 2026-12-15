@@ -43,7 +43,11 @@ REAL_FOOD_DATA = [
                             "(không rửa lại bằng nước lã nếu chưa nấu ngay)."
                         ),
                         why_note="Nước và máu thừa tạo môi trường ẩm, làm vi khuẩn phát triển nhanh hơn.",
-                        image_url="https://images.unsplash.com/photo-1588168333986-5078d3ae3976?w=600",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/pork/cool/pork_step1.webp"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khăn giấy sạch",
@@ -61,7 +65,11 @@ REAL_FOOD_DATA = [
                             "có nắp đậy kín khí."
                         ),
                         why_note="Bao kín hạn chế oxy, hút ẩm và ngăn nhiễm khuẩn chéo trong tủ lạnh.",
-                        image_url="https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=600",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/pork/cool/pork_step2.webp"
+                        ),
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="màng bọc thực phẩm",
@@ -86,6 +94,11 @@ REAL_FOOD_DATA = [
                             "và tách riêng khỏi rau ăn sống."
                         ),
                         why_note="Ngăn dưới cùng tránh nước thịt rơi xuống rau và mức nhiệt thường ổn định.",
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/pork/cool/pork_step3.webp"
+                        ),
                     ),
                 ],
             ),
@@ -104,12 +117,22 @@ REAL_FOOD_DATA = [
                             "Cắt thịt thành từng phần vừa đủ cho 1 bữa ăn để tránh phải rã đông "
                             "nhiều lần làm mất chất."
                         ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/pork/freeze/step1.webp"
+                        ),
                     ),
                     schemas.PreservationStep(
                         step_number=2,
                         instruction=(
-                            "Bọc kín bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài "
+                            "Bọc kín từng phần bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài "
                             "và ghi chú ngày cấp đông."
+                        ),
+                        image_url=(
+                            "https://mukbjyxbbqjcfyakbltu.supabase.co/"
+                            "storage/v1/object/public/food-guides/"
+                            "meat/pork/freeze/step2.webp"
                         ),
                         substitutes=[
                             schemas.MaterialSubstitute(
@@ -503,6 +526,12 @@ def _backfill_seed_data(db: Session) -> None:
                     and stored_step.get("why_note") != source_step.why_note
                 ):
                     stored_step["why_note"] = source_step.why_note
+                    method_changed = True
+                if (
+                    source_step.image_url
+                    and stored_step.get("image_url") != source_step.image_url
+                ):
+                    stored_step["image_url"] = source_step.image_url
                     method_changed = True
 
             if method_changed:
