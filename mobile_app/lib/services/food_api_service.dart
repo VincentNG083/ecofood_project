@@ -12,6 +12,18 @@ import 'package:http_parser/http_parser.dart';
 import '../models/food_guide.dart';
 import '../models/pantry_item.dart';
 
+class PantryAddResult {
+  final PantryItem? item;
+  final bool requiresSensoryCheck;
+  final List<String> spoilageSigns;
+
+  const PantryAddResult({
+    this.item,
+    this.requiresSensoryCheck = false,
+    this.spoilageSigns = const [],
+  });
+}
+
 class FoodApiService extends ChangeNotifier {
   static const String _kDeviceIdKey = 'ecofood_guest_device_id';
   static const String _kBaseUrlKey = 'ecofood_server_base_url';
@@ -33,6 +45,7 @@ class FoodApiService extends ChangeNotifier {
   bool _isLoading = false;
   bool _isConnected = false;
   bool _isDemoFallback = false;
+  bool _isSyncingStorage = false;
   String? _errorMessage;
   int _totalXp = 0;
 
@@ -40,18 +53,20 @@ class FoodApiService extends ChangeNotifier {
   List<FoodGuide> get allCachedFoods => _allCachedFoods;
   List<PantryItem> get allPantryItems => List.unmodifiable(_pantryItems);
   List<PantryItem> get activePantryItems {
-    final list = _pantryItems
-        .where((i) => i.status == PantryItemStatus.active)
-        .toList()
-      ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
+    final list = _pantryItems.where((i) => i.status.isActive).toList()
+      ..sort((a, b) {
+        final urgency = _urgencyRank(a).compareTo(_urgencyRank(b));
+        return urgency != 0 ? urgency : a.expiresAt.compareTo(b.expiresAt);
+      });
     return list;
   }
 
   List<PantryItem> get consumedPantryItems =>
       _pantryItems.where((i) => i.status == PantryItemStatus.consumed).toList();
 
-  List<PantryItem> get discardedPantryItems =>
-      _pantryItems.where((i) => i.status == PantryItemStatus.discarded).toList();
+  List<PantryItem> get discardedPantryItems => _pantryItems
+      .where((i) => i.status == PantryItemStatus.discarded)
+      .toList();
 
   bool get isLoading => _isLoading;
   bool get isConnected => _isConnected;
@@ -60,10 +75,16 @@ class FoodApiService extends ChangeNotifier {
   int get totalXp => _totalXp;
   int get completedGuidesCount => _completedMethodKeys.length;
 
+  int _urgencyRank(PantryItem item) {
+    if (item.status == PantryItemStatus.expired) return 0;
+    if (item.status == PantryItemStatus.useSoon || item.priorityAlert) return 1;
+    return 2;
+  }
+
   int get totalMoneySavedVnd => consumedPantryItems.fold<int>(
-        0,
-        (sum, item) => sum + item.estimatedValueVnd,
-      );
+    0,
+    (sum, item) => sum + item.estimatedValueVnd,
+  );
 
   String get userLevelTitle {
     if (_totalXp >= 50) return 'Bậc thầy bảo quản';
@@ -86,8 +107,9 @@ class FoodApiService extends ChangeNotifier {
 
     _totalXp = (await _preferences.getInt(_kTotalXpKey)) ?? 0;
 
-    final savedCompleted =
-        await _preferences.getStringList(_kCompletedMethodsKey);
+    final savedCompleted = await _preferences.getStringList(
+      _kCompletedMethodsKey,
+    );
     if (savedCompleted != null) {
       _completedMethodKeys
         ..clear()
@@ -113,8 +135,9 @@ class FoodApiService extends ChangeNotifier {
   }
 
   void toggleDarkMode() {
-    _themeMode =
-        _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    _themeMode = _themeMode == ThemeMode.light
+        ? ThemeMode.dark
+        : ThemeMode.light;
     notifyListeners();
   }
 
@@ -155,8 +178,8 @@ class FoodApiService extends ChangeNotifier {
         params['category'] = category;
       }
 
-      final uri =
-          Uri.parse('$_baseUrl/foods/').replace(queryParameters: params);
+      final uri = Uri.parse('$_baseUrl/foods/')
+          .replace(queryParameters: params);
       final res = await http.get(uri).timeout(const Duration(seconds: 5));
 
       if (res.statusCode == 200) {
@@ -166,13 +189,13 @@ class FoodApiService extends ChangeNotifier {
             .toList();
         if (params.isEmpty) {
           _allCachedFoods = List.from(_foods);
-          if (_pantryItems.isEmpty && _allCachedFoods.isNotEmpty) {
-            _seedInitialPantryFromGuides(_allCachedFoods);
-          }
         }
         _isConnected = true;
         _isDemoFallback = false;
         _errorMessage = null;
+        if (params.isEmpty) {
+          await _syncStorageFromBackend();
+        }
       } else {
         _isConnected = false;
         _errorMessage = 'Server phản hồi mã lỗi ${res.statusCode}';
@@ -335,8 +358,7 @@ class FoodApiService extends ChangeNotifier {
             ),
             PreservationStep(
               stepNumber: 2,
-              instruction:
-                  'Cho vào hộp kín hoặc túi zip ép bớt không khí trước khi đặt vào ngăn mát.',
+              instruction: 'Cho vào hộp kín hoặc túi zip ép bớt không khí trước khi đặt vào ngăn mát.',
             ),
           ],
         ),
@@ -436,6 +458,113 @@ class FoodApiService extends ChangeNotifier {
     await _preferences.setString(_kPantryItemsKey, encoded);
   }
 
+  Future<void> _syncStorageFromBackend() async {
+    if (!_isConnected || _isSyncingStorage) return;
+    _isSyncingStorage = true;
+    try {
+      final deviceId = await getOrCreateDeviceId();
+      final migrationKey =
+          'ecofood_storage_imported_${base64UrlEncode(utf8.encode('$_baseUrl|$deviceId'))}';
+      final imported = await _preferences.getBool(migrationKey) ?? false;
+      if (!imported) {
+        final legacyItems = _pantryItems
+            .where(
+              (item) =>
+                  item.storageId == null &&
+                  item.status.isActive &&
+                  item.foodId > 0 &&
+                  item.methodId > 0,
+            )
+            .toList();
+        for (final item in legacyItems) {
+          final response = await http
+              .post(
+                Uri.parse('$_baseUrl/storage/items'),
+                headers: const {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'device_id': deviceId,
+                  'food_id': item.foodId,
+                  'method_id': item.methodId,
+                  'initial_condition': item.initialCondition.apiValue,
+                  'package_expiry':
+                      '${item.expiresAt.year.toString().padLeft(4, '0')}-'
+                      '${item.expiresAt.month.toString().padLeft(2, '0')}-'
+                      '${item.expiresAt.day.toString().padLeft(2, '0')}',
+                }),
+              )
+              .timeout(const Duration(seconds: 10));
+          final body = utf8.decode(response.bodyBytes);
+          if (response.statusCode != 201) {
+            throw Exception(
+              'Không nhập được món cũ "${item.foodName}" '
+              '(${response.statusCode}): $body',
+            );
+          }
+          final decoded = jsonDecode(body) as Map<String, dynamic>;
+          final itemJson = decoded['item'];
+          if (itemJson is Map<String, dynamic>) {
+            final index = _pantryItems.indexWhere((old) => old.uid == item.uid);
+            if (index >= 0) {
+              _pantryItems[index] = PantryItem.fromStorageApiJson(
+                itemJson,
+                guide: _guideForId(item.foodId),
+              );
+              await _savePantryItems();
+            }
+          }
+        }
+        await _preferences.setBool(migrationKey, true);
+      }
+
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/storage/items')
+                .replace(queryParameters: {'device_id': deviceId}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Không tải được kho thực phẩm (${response.statusCode}): $body',
+        );
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! List<dynamic>) {
+        throw const FormatException('Danh sách kho từ server không hợp lệ');
+      }
+      final remoteItems = decoded
+          .map(
+            (entry) => PantryItem.fromStorageApiJson(
+              entry as Map<String, dynamic>,
+              guide: _guideForId((entry['food_id'] as num?)?.toInt() ?? 0),
+            ),
+          )
+          .toList();
+      final localItems = _pantryItems.where((item) {
+        return (item.storageId == null &&
+                (!item.status.isActive ||
+                    item.foodId <= 0 ||
+                    item.methodId <= 0)) ||
+            (item.storageId != null && !item.status.isActive);
+      });
+      _pantryItems = [...remoteItems, ...localItems];
+      await _savePantryItems();
+      notifyListeners();
+    } on Exception catch (error) {
+      _errorMessage = 'Không đồng bộ được Kho thực phẩm: $error';
+      notifyListeners();
+    } finally {
+      _isSyncingStorage = false;
+    }
+  }
+
+  FoodGuide? _guideForId(int foodId) {
+    for (final guide in _allCachedFoods) {
+      if (guide.id == foodId) return guide;
+    }
+    return null;
+  }
+
   void _seedInitialPantryFromGuides(List<FoodGuide> guides) {
     final now = DateTime.now();
     final seeded = <PantryItem>[];
@@ -451,34 +580,101 @@ class FoodApiService extends ChangeNotifier {
     unawaited(_savePantryItems());
   }
 
-  Future<void> addFoodToPantry(
+  Future<PantryAddResult> addFoodToPantry(
     FoodGuide guide, {
     PreservationMethod? method,
     StorageZoneType? overrideZone,
+    InitialFoodCondition initialCondition = InitialFoodCondition.fresh,
+    DateTime? packageExpiry,
     String quantityNote = '1 phần',
   }) async {
+    if (method == null && guide.defaultMethod != null) {
+      method = guide.defaultMethod;
+    }
+    if (_isConnected && guide.id > 0 && method != null && method.id > 0) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/storage/items'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'device_id': deviceId,
+              'food_id': guide.id,
+              'method_id': method.id,
+              'initial_condition': initialCondition.apiValue,
+              if (packageExpiry != null)
+                'package_expiry':
+                    '${packageExpiry.year.toString().padLeft(4, '0')}-'
+                    '${packageExpiry.month.toString().padLeft(2, '0')}-'
+                    '${packageExpiry.day.toString().padLeft(2, '0')}',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception(
+          'Không lưu được thực phẩm (${response.statusCode}): $body',
+        );
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      if (decoded['requires_sensory_check'] == true) {
+        return PantryAddResult(
+          requiresSensoryCheck: true,
+          spoilageSigns: List<String>.from(
+            decoded['spoilage_signs'] ?? const [],
+          ),
+        );
+      }
+      final itemJson = decoded['item'];
+      if (itemJson is! Map<String, dynamic>) {
+        throw const FormatException('Phản hồi lưu thực phẩm không hợp lệ');
+      }
+      final item = PantryItem.fromStorageApiJson(itemJson, guide: guide);
+      _pantryItems.insert(0, item);
+      notifyListeners();
+      await _savePantryItems();
+      return PantryAddResult(item: item);
+    }
+
+    if (initialCondition == InitialFoodCondition.overnightOut) {
+      return PantryAddResult(
+        requiresSensoryCheck: true,
+        spoilageSigns: guide.spoilageSigns,
+      );
+    }
     final item = PantryItem.fromFoodGuide(
       guide,
       method: method,
       overrideZone: overrideZone,
+      initialCondition: initialCondition,
+      packageExpiry: packageExpiry,
       quantityNote: quantityNote,
     );
     _pantryItems.insert(0, item);
     notifyListeners();
     await _savePantryItems();
+    return PantryAddResult(item: item);
   }
 
-  Future<void> addMultipleDetectedToPantry(
-    List<DetectedFoodItem> detectedItems,
-  ) async {
+  Future<List<PantryAddResult>> addMultipleDetectedToPantry(
+    List<DetectedFoodItem> detectedItems, {
+    required InitialFoodCondition initialCondition,
+  }) async {
+    final results = <PantryAddResult>[];
     for (final d in detectedItems) {
       if (!d.selectedForPantry) continue;
       final guide = d.matchedGuide ?? await resolveFoodGuide(d.detectedName);
-      final item = PantryItem.fromFoodGuide(guide);
-      _pantryItems.insert(0, item);
+      d.matchedGuide = guide;
+      results.add(
+        await addFoodToPantry(
+          guide,
+          initialCondition: initialCondition,
+          packageExpiry: d.packageExpiry,
+        ),
+      );
     }
     notifyListeners();
-    await _savePantryItems();
+    return results;
   }
 
   /// Nút 1 chạm "Cấp đông" phong cách NoWaste: chuyển sang phương pháp ngăn đông & gia hạn ngày dùng
@@ -489,16 +685,43 @@ class FoodApiService extends ChangeNotifier {
     final current = _pantryItems[idx];
     final guide = await resolveGuideForPantryItem(current);
     final freezerMethod = guide.freezerMethod;
+    if (freezerMethod == null) {
+      throw StateError('Không có phương pháp cấp đông cho ${guide.name}');
+    }
 
-    final newShelfText = freezerMethod?.shelfLifeText ?? '30 - 45 ngày';
+    if (_isConnected && current.storageId != null) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .patch(
+            Uri.parse('$_baseUrl/storage/items/${current.storageId}')
+                .replace(queryParameters: {'device_id': deviceId}),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'method_id': freezerMethod.id}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception('Không chuyển được món vào ngăn đông: $body');
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final itemJson = decoded['item'] as Map<String, dynamic>;
+      final updated = PantryItem.fromStorageApiJson(itemJson, guide: guide);
+      _pantryItems[idx] = updated;
+      _totalXp = (decoded['total_xp'] as num?)?.toInt() ?? _totalXp;
+      await _preferences.setInt(_kTotalXpKey, _totalXp);
+      notifyListeners();
+      await _savePantryItems();
+      return updated;
+    }
+
+    final newShelfText = freezerMethod.shelfLifeText;
     final newDays = parseShelfLifeDays(newShelfText);
     final now = DateTime.now();
 
     final updated = current.copyWith(
-      methodId: freezerMethod?.id ?? current.methodId,
-      methodLabel: freezerMethod?.methodLabel ?? 'Ngăn đông (cấp đông nhanh)',
-      storageZoneText: freezerMethod?.storageZone ?? 'Ngăn đông (-18°C)',
-      zoneType: StorageZoneType.freezer,
+      methodId: freezerMethod.id,
+      methodLabel: freezerMethod.methodLabel,
+      storageZoneText: freezerMethod.storageZone,
       shelfLifeText: newShelfText,
       totalShelfLifeDays: newDays,
       addedAt: now,
@@ -517,9 +740,175 @@ class FoodApiService extends ChangeNotifier {
   ) async {
     final idx = _pantryItems.indexWhere((i) => i.uid == uid);
     if (idx < 0) return;
+    final current = _pantryItems[idx];
+    if (_isConnected && current.storageId != null) {
+      if (newStatus == PantryItemStatus.active ||
+          newStatus == PantryItemStatus.safe ||
+          newStatus == PantryItemStatus.useSoon ||
+          newStatus == PantryItemStatus.expired) {
+        throw StateError('Không thể đặt lại trạng thái kho qua ứng dụng');
+      }
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .patch(
+            Uri.parse('$_baseUrl/storage/items/${current.storageId}')
+                .replace(queryParameters: {'device_id': deviceId}),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'status': newStatus.name}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception('Không cập nhật được món trong kho: $body');
+      }
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final itemJson = decoded['item'] as Map<String, dynamic>;
+      _pantryItems[idx] = PantryItem.fromStorageApiJson(
+        itemJson,
+        guide: _guideForId(current.foodId),
+      );
+      _totalXp = (decoded['total_xp'] as num?)?.toInt() ?? _totalXp;
+      await _preferences.setInt(_kTotalXpKey, _totalXp);
+      notifyListeners();
+      await _savePantryItems();
+      return;
+    }
     _pantryItems[idx] = _pantryItems[idx].copyWith(status: newStatus);
     notifyListeners();
     await _savePantryItems();
+  }
+
+  Future<Map<String, dynamic>> checkSensorySigns({
+    required FoodGuide food,
+    required Map<String, bool> answers,
+    required InitialFoodCondition initialCondition,
+    PreservationMethod? method,
+    DateTime? packageExpiry,
+    bool? isIntact,
+    String? storageContext,
+  }) async {
+    final selectedMethod = method ?? food.defaultMethod;
+    if (_isConnected && food.id > 0) {
+      final deviceId = await getOrCreateDeviceId();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/storage/items/sensory-check'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'device_id': deviceId,
+              'food_id': food.id,
+              'answers': answers,
+              'initial_condition': initialCondition.apiValue,
+              'is_intact': isIntact,
+              'storage_context': storageContext,
+              'method_id': selectedMethod?.id,
+              'package_expiry': packageExpiry == null
+                  ? null
+                  : '${packageExpiry.year.toString().padLeft(4, '0')}-'
+                        '${packageExpiry.month.toString().padLeft(2, '0')}-'
+                        '${packageExpiry.day.toString().padLeft(2, '0')}',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Không kiểm tra được dấu hiệu (${response.statusCode}): $body',
+        );
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Phản hồi kiểm tra cảm quan không hợp lệ');
+      }
+      final itemJson = decoded['item'];
+      if (itemJson is Map<String, dynamic>) {
+        final item = PantryItem.fromStorageApiJson(itemJson, guide: food);
+        final existingIndex = _pantryItems.indexWhere(
+          (existing) => existing.storageId == item.storageId,
+        );
+        if (existingIndex < 0) {
+          _pantryItems.insert(0, item);
+        } else {
+          _pantryItems[existingIndex] = item;
+        }
+        notifyListeners();
+        await _savePantryItems();
+      }
+      return decoded;
+    }
+
+    final hasSigns = answers.values.any((answer) => answer);
+    late String action;
+    late String message;
+    PantryItem? storedItem;
+    if (hasSigns) {
+      action = 'discard';
+      message = 'Có dấu hiệu hư hỏng. Cảnh báo loại bỏ thực phẩm.';
+    } else if (initialCondition != InitialFoodCondition.overnightOut) {
+      action = 'cook_today';
+      message =
+          'Không thấy dấu hiệu hư hỏng rõ ràng. Hãy chế biến chín kỹ '
+          'ngay trong hôm nay; cảm quan không thể chứng minh thực phẩm an toàn.';
+    } else if (food.overnightOutPolicy == 'discard') {
+      action = 'discard';
+      message =
+          'Thực phẩm thuộc nhóm dễ hỏng đã để ngoài qua đêm. Cảm quan '
+          'không thể xác nhận an toàn; khuyến nghị loại bỏ.';
+    } else if (food.overnightOutPolicy == 'intact_produce' &&
+        isIntact == true) {
+      action = 'use_today';
+      message =
+          'Món rau củ còn nguyên, chưa cắt. Không cần tự động loại bỏ '
+          'chỉ vì để ngoài qua đêm; hãy làm lạnh và dùng trong hôm nay. Cảm quan '
+          'không bảo đảm an toàn.';
+    } else if (food.overnightOutPolicy == 'intact_produce' &&
+        isIntact == false) {
+      action = 'discard';
+      message =
+          'Rau củ đã cắt, dập hoặc không còn nguyên vẹn và để ngoài '
+          'qua đêm. Khuyến nghị loại bỏ.';
+    } else if (food.overnightOutPolicy == 'check_storage' &&
+        storageContext == 'chilled_or_label_requires') {
+      action = 'discard';
+      message =
+          'Thực phẩm đã được giữ lạnh hoặc bao bì yêu cầu bảo quản lạnh '
+          'nhưng đã để ngoài qua đêm. Khuyến nghị loại bỏ.';
+    } else {
+      action = 'check_storage';
+      message =
+          'Hãy kiểm tra hướng dẫn bảo quản trên bao bì hoặc nguồn an '
+          'toàn thực phẩm phù hợp; nếu không xác minh được, hãy loại bỏ. Cảm '
+          'quan không thể chứng minh thực phẩm an toàn.';
+    }
+    if (action == 'use_today' && packageExpiry != null) {
+      final today = DateTime.now();
+      final expiryDate = DateTime(
+        packageExpiry.year,
+        packageExpiry.month,
+        packageExpiry.day,
+      );
+      if (expiryDate.isBefore(DateTime(today.year, today.month, today.day))) {
+        action = 'discard';
+        message = 'HSD trên bao bì đã qua. Không lưu món này vào kho.';
+      }
+    }
+    if (action == 'use_today' && selectedMethod != null) {
+      storedItem = PantryItem.fromFoodGuide(
+        food,
+        method: selectedMethod,
+        initialCondition: initialCondition,
+        packageExpiry: packageExpiry,
+      );
+      _pantryItems.insert(0, storedItem);
+      notifyListeners();
+      await _savePantryItems();
+    }
+    return {
+      'action': action,
+      'has_spoilage_signs': hasSigns,
+      'message': message,
+      'item': storedItem?.toJson(),
+    };
   }
 
   Future<void> removePantryItem(String uid) async {
@@ -541,8 +930,8 @@ class FoodApiService extends ChangeNotifier {
         name: 'Thịt ba chỉ heo',
         aliases: 'thịt ba rọi, thịt lợn, pork belly',
         category: 'Thịt cá',
-        thumbnailUrl:
-            'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=500',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=500',
+        overnightOutPolicy: 'discard',
         methods: [
           PreservationMethod(
             id: 1,
@@ -554,8 +943,7 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt (không rửa lại bằng nước lã nếu chưa nấu ngay).',
+                instruction: 'Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt (không rửa lại bằng nước lã nếu chưa nấu ngay).',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'khăn giấy sạch',
@@ -568,8 +956,7 @@ class FoodApiService extends ChangeNotifier {
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh có nắp đậy kín khí.',
+                instruction: 'Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh có nắp đậy kín khí.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'màng bọc thực phẩm',
@@ -589,8 +976,7 @@ class FoodApiService extends ChangeNotifier {
               ),
               PreservationStep(
                 stepNumber: 3,
-                instruction:
-                    'Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) và tách riêng khỏi rau ăn sống.',
+                instruction: 'Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) và tách riêng khỏi rau ăn sống.',
               ),
             ],
           ),
@@ -604,13 +990,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Cắt thịt thành từng phần vừa đủ cho 1 bữa ăn để tránh phải rã đông nhiều lần làm mất chất.',
+                instruction: 'Cắt thịt thành từng phần vừa đủ cho 1 bữa ăn để tránh phải rã đông nhiều lần làm mất chất.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Bọc kín bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài và ghi chú ngày cấp đông.',
+                instruction: 'Bọc kín bằng màng bọc thực phẩm, cho vào túi zip ép hết không khí ra ngoài và ghi chú ngày cấp đông.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'túi zip',
@@ -630,8 +1014,8 @@ class FoodApiService extends ChangeNotifier {
         name: 'Rau muống',
         aliases: 'rau muống nước, rau muống hạt, water spinach',
         category: 'Rau củ',
-        thumbnailUrl:
-            'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500',
+        overnightOutPolicy: 'intact_produce',
         methods: [
           PreservationMethod(
             id: 3,
@@ -643,13 +1027,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Nhặt bỏ lá vàng, lá sâu nhưng tuyệt đối KHÔNG rửa rau trước khi cho vào tủ lạnh để tránh đọng nước gây úng.',
+                instruction: 'Nhặt bỏ lá vàng, lá sâu nhưng tuyệt đối KHÔNG rửa rau trước khi cho vào tủ lạnh để tránh đọng nước gây úng.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Dùng giấy báo hoặc khăn giấy khô quấn quanh bó rau để hút ẩm dư thừa, sau đó cho vào túi nilon đục vài lỗ thoáng khí.',
+                instruction: 'Dùng giấy báo hoặc khăn giấy khô quấn quanh bó rau để hút ẩm dư thừa, sau đó cho vào túi nilon đục vài lỗ thoáng khí.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'giấy báo',
@@ -663,8 +1045,7 @@ class FoodApiService extends ChangeNotifier {
               ),
               PreservationStep(
                 stepNumber: 3,
-                instruction:
-                    'Đặt nhẹ nhàng vào hộc đựng rau củ ở đáy tủ lạnh, tránh để vật nặng đè lên làm dập lá.',
+                instruction: 'Đặt nhẹ nhàng vào hộc đựng rau củ ở đáy tủ lạnh, tránh để vật nặng đè lên làm dập lá.',
               ),
             ],
           ),
@@ -675,8 +1056,8 @@ class FoodApiService extends ChangeNotifier {
         name: 'Cà rốt',
         aliases: 'củ cải đỏ, carrot',
         category: 'Rau củ',
-        thumbnailUrl:
-            'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=500',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=500',
+        overnightOutPolicy: 'intact_produce',
         methods: [
           PreservationMethod(
             id: 4,
@@ -688,13 +1069,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Cắt bỏ phần cuống lá xanh sát đầu củ vì phần cuống sẽ hút ngược độ ẩm làm củ nhanh mềm héo.',
+                instruction: 'Cắt bỏ phần cuống lá xanh sát đầu củ vì phần cuống sẽ hút ngược độ ẩm làm củ nhanh mềm héo.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Lau sạch đất bám bằng khăn khô (không rửa nước), bọc từng củ bằng giấy ăn rồi cho vào túi zip để ngăn mát.',
+                instruction: 'Lau sạch đất bám bằng khăn khô (không rửa nước), bọc từng củ bằng giấy ăn rồi cho vào túi zip để ngăn mát.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'giấy ăn',
@@ -714,13 +1093,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Gọt vỏ, thái hạt lựu hoặc khoanh tròn rồi chần qua nước sôi 2 phút, vớt ngay vào tô nước đá lạnh.',
+                instruction: 'Gọt vỏ, thái hạt lựu hoặc khoanh tròn rồi chần qua nước sôi 2 phút, vớt ngay vào tô nước đá lạnh.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Để thật ráo nước, dàn đều vào túi zip ép hết khí và bảo quản trong ngăn đông.',
+                instruction: 'Để thật ráo nước, dàn đều vào túi zip ép hết khí và bảo quản trong ngăn đông.',
               ),
             ],
           ),
@@ -731,8 +1108,8 @@ class FoodApiService extends ChangeNotifier {
         name: 'Trứng gà ta',
         aliases: 'trứng gà, trứng vịt, egg',
         category: 'Sữa & Trứng',
-        thumbnailUrl:
-            'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=500',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=500',
+        overnightOutPolicy: 'check_storage',
         methods: [
           PreservationMethod(
             id: 6,
@@ -744,13 +1121,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Không rửa trứng bằng nước trước khi cất vì sẽ làm mất lớp màng bảo vệ tự nhiên chống vi khuẩn trên vỏ trứng.',
+                instruction: 'Không rửa trứng bằng nước trước khi cất vì sẽ làm mất lớp màng bảo vệ tự nhiên chống vi khuẩn trên vỏ trứng.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Xếp trứng vào khay sao cho ĐẦU TO HƯỚNG LÊN TRÊN, đầu nhọn hướng xuống dưới để giữ túi khí ổn định.',
+                instruction: 'Xếp trứng vào khay sao cho ĐẦU TO HƯỚNG LÊN TRÊN, đầu nhọn hướng xuống dưới để giữ túi khí ổn định.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'khay',
@@ -763,8 +1138,7 @@ class FoodApiService extends ChangeNotifier {
               ),
               PreservationStep(
                 stepNumber: 3,
-                instruction:
-                    'Đặt khay trứng ở kệ giữa bên trong ngăn mát thay vì cánh cửa tủ để tránh sốc nhiệt khi đóng mở.',
+                instruction: 'Đặt khay trứng ở kệ giữa bên trong ngăn mát thay vì cánh cửa tủ để tránh sốc nhiệt khi đóng mở.',
               ),
             ],
           ),
@@ -775,8 +1149,8 @@ class FoodApiService extends ChangeNotifier {
         name: 'Cá hồi phi lê',
         aliases: 'cá hồi, salmon',
         category: 'Thịt cá',
-        thumbnailUrl:
-            'https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=500',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=500',
+        overnightOutPolicy: 'discard',
         methods: [
           PreservationMethod(
             id: 7,
@@ -788,13 +1162,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Dùng khăn giấy thấm khô bề mặt miếng cá, bọc kín bằng màng bọc thực phẩm để tránh ám mùi sang thực phẩm khác.',
+                instruction: 'Dùng khăn giấy thấm khô bề mặt miếng cá, bọc kín bằng màng bọc thực phẩm để tránh ám mùi sang thực phẩm khác.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát để giữ nhiệt độ luôn sát 0°C.',
+                instruction: 'Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát để giữ nhiệt độ luôn sát 0°C.',
               ),
             ],
           ),
@@ -808,13 +1180,11 @@ class FoodApiService extends ChangeNotifier {
             steps: [
               PreservationStep(
                 stepNumber: 1,
-                instruction:
-                    'Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không.',
+                instruction: 'Bọc chặt từng lát cá bằng màng bọc thực phẩm, sau đó cho vào túi zip hút chân không.',
               ),
               PreservationStep(
                 stepNumber: 2,
-                instruction:
-                    'Khi dùng, chuyển cá xuống ngăn mát rã đông từ từ qua đêm trước khi chế biến.',
+                instruction: 'Khi dùng, chuyển cá xuống ngăn mát rã đông từ từ qua đêm trước khi chế biến.',
               ),
             ],
           ),

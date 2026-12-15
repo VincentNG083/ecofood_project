@@ -5,6 +5,7 @@ import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
 import '../widgets/food_illustration.dart';
+import '../widgets/storage_triage_sheet.dart';
 import 'food_detail_screen.dart';
 
 /// Tab 3: Cẩm nang bảo quản (Tra cứu trực tiếp từ SQLite qua GET /foods/)
@@ -225,6 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     thumbnailUrl: food.thumbnailUrl,
                     size: 56,
                     borderRadius: 15,
+                    preferVector: false,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -258,15 +260,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       visualDensity: VisualDensity.compact,
                     ),
-                    onPressed: () async {
-                      await widget.apiService.addFoodToPantry(food);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Đã thêm "${food.name}" vào Kho tủ'),
-                        ),
-                      );
-                    },
+                    onPressed: () => triageAndSaveFood(
+                      context,
+                      apiService: widget.apiService,
+                      food: food,
+                    ),
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text(
                       'Vào tủ',

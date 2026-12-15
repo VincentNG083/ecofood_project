@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
 import '../models/food_guide.dart';
 import '../services/food_api_service.dart';
 import '../widgets/food_illustration.dart';
+import '../widgets/storage_triage_sheet.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   final FoodGuide food;
@@ -26,7 +26,6 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late int _selectedMethodIndex;
   final Set<String> _completedStepKeys = {};
-  final SharedPreferencesAsync _checklist = SharedPreferencesAsync();
 
   @override
   void initState() {
@@ -40,29 +39,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       idx = widget.food.methods.indexWhere((m) => m.isDefault);
     }
     _selectedMethodIndex = idx >= 0 ? idx : 0;
-    unawaited(_loadChecklist());
   }
 
   String _stepKey(PreservationMethod method, PreservationStep step) =>
       '${widget.food.id}:${method.id}:${step.stepNumber}';
-
-  Future<void> _loadChecklist() async {
-    final savedKeys = <String>{};
-    for (final method in widget.food.methods) {
-      for (final step in method.steps) {
-        final key = _stepKey(method, step);
-        if ((await _checklist.getBool(key)) ?? false) {
-          savedKeys.add(key);
-        }
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _completedStepKeys
-        ..clear()
-        ..addAll(savedKeys);
-    });
-  }
 
   int _completedCount(PreservationMethod method) {
     return method.steps
@@ -261,20 +241,12 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 backgroundColor: AppTokens.tint(AppTokens.primary, 0.14),
                 foregroundColor: AppTokens.primary,
               ),
-              onPressed: () async {
-                await widget.apiService.addFoodToPantry(
-                  widget.food,
-                  method: activeMethod,
-                );
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Đã thêm "${widget.food.name}" vào Kho tủ (${activeMethod?.shelfLifeText ?? ''})',
-                    ),
-                  ),
-                );
-              },
+              onPressed: () => triageAndSaveFood(
+                context,
+                apiService: widget.apiService,
+                food: widget.food,
+                method: activeMethod,
+              ),
               icon: const Icon(Icons.add_rounded, size: 17),
               label: const Text(
                 'Lưu tủ',
@@ -303,6 +275,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   thumbnailUrl: widget.food.thumbnailUrl,
                   size: 72,
                   borderRadius: 18,
+                  preferVector: false,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -523,7 +496,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       _completedStepKeys.remove(key);
                     }
                   });
-                  unawaited(_checklist.setBool(key, nextState));
                   if (!wasComplete && _isMethodComplete(activeMethod)) {
                     unawaited(_submitCompletion(activeMethod));
                   }

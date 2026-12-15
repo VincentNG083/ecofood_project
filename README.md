@@ -46,3 +46,21 @@ Kiểm thử độ chính xác AI/OCR: Đánh giá độc lập mô hình nhận
 Tổng thời gian tra cứu giỏ hàng (Total Lookup Time): Giảm ít nhất $50\%$ tổng thời gian truy xuất đầy đủ hướng dẫn bảo quản cho 5–7 món so với thao tác gõ tìm kiếm từng món.
 Chi phí tương tác (Interaction Cost): Giảm đáng kể số lượt chạm bàn phím và số lần chuyển màn hình trong một phiên cất trữ thực phẩm.
 Độ chính xác nhận diện & OCR: Đạt $\ge 85\%$ độ chính xác Top-3 đối với nhận diện hình ảnh đa nguyên liệu và $\ge 90\%$ tỷ lệ trích xuất đúng tên thực phẩm từ hóa đơn tiếng Việt.
+
+4. Dữ liệu mẫu & cơ sở tham khảo
+
+    Bộ dữ liệu khởi tạo trong `backend/seed.py` hiện gồm 5 thực phẩm và 8 phương án bảo quản:
+
+    | Thực phẩm | Số phương án | Chính sách để ngoài qua đêm | Ví dụ dấu hiệu hư hỏng |
+    | --- | ---: | --- | --- |
+    | Thịt ba chỉ heo | 2 | Loại bỏ (dễ hỏng) | Bề mặt nhớt, dịch đục, mùi chua/lạ, đổi màu bất thường |
+    | Rau muống | 1 | Hỏi còn nguyên hay đã cắt/dập | Lá nhớt hoặc nhũn, vàng/thâm, mùi lạ, đốm mốc |
+    | Cà rốt | 2 | Hỏi còn nguyên hay đã cắt/dập | Mềm hoặc nhớt, mốc/thâm, mùi lạ, teo nhăn |
+    | Trứng gà ta | 1 | Kiểm tra đã làm lạnh/hướng dẫn bao bì | Vỏ nứt/rò rỉ, đổi màu, mùi lạ sau khi đập, mốc/bẩn bất thường |
+    | Cá hồi phi lê | 2 | Loại bỏ (dễ hỏng) | Nhớt/dính, mùi lạ, đổi màu, thịt bở nhũn |
+
+    Mỗi phương án có `min_hours`, `max_hours` và tham chiếu tới [USDA FoodKeeper](https://www.foodsafety.gov/keep-food-safe/foodkeeper-app). Thời hạn giờ trong seed là khoảng ước tính do ECOFOOD biên soạn để phục vụ tính hạn động; đây không phải trích dẫn nguyên văn hay bảo đảm an toàn từ USDA. Thực tế còn phụ thuộc nhiệt độ, cách đóng gói, tình trạng thực phẩm và hướng dẫn trên bao bì. Người dùng cần ưu tiên HSD/hướng dẫn của nhà sản xuất; dấu hiệu cảm quan không thể chứng minh thực phẩm an toàn.
+
+    Phân loại này áp dụng theo trạng thái đã biết của từng mẫu: rau củ chỉ được lưu vào kho với mức ưu tiên dùng ngay sau khi người dùng xác nhận còn nguyên, chưa cắt/dập và không có dấu hiệu hư hỏng; hạn ưu tiên tối đa là 24 giờ. Rau củ đã cắt/dập hoặc có dấu hiệu hư hỏng không được lưu. Với trứng, nếu đã giữ lạnh hoặc nhãn yêu cầu giữ lạnh thì để ngoài qua đêm sẽ bị cảnh báo loại bỏ; khi không xác minh được hướng dẫn, ứng dụng yêu cầu kiểm tra thêm và không khẳng định món ăn an toàn.
+
+    Khi backend khởi động, ứng dụng chạy seed để nạp dữ liệu nếu DB trống hoặc cập nhật các bản ghi mẫu đã có. Có thể chạy `python backend/seed.py` từ thư mục gốc để áp dụng lại seed thủ công; cả hai cách đều dùng `backend/ecofood.db`.

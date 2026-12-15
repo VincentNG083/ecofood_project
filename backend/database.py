@@ -1,9 +1,15 @@
+from pathlib import Path
+
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker
 
 # Đường dẫn file SQLite lưu trữ cục bộ trong thư mục backend
-SQLALCHEMY_DATABASE_URL = "sqlite:///./ecofood.db"
+SQLALCHEMY_DATABASE_URL = URL.create(
+    "sqlite",
+    database=str(Path(__file__).resolve().with_name("ecofood.db")),
+)
 
 # Khởi tạo SQLAlchemy engine cho SQLite
 engine = create_engine(

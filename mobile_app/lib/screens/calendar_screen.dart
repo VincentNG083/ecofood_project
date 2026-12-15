@@ -276,39 +276,46 @@ class _CalendarItemTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTokens.radiusMd),
         border: Border.all(color: AppTokens.borderOf(context)),
       ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: FoodArtworkAvatar(
-          foodName: item.foodName,
-          category: item.category,
-          size: 46,
-          borderRadius: 13,
-        ),
-        title: Text(
-          item.foodName,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-        subtitle: Text(
-          '${item.zoneType.label} • Hạn dự kiến: $dateStr',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AppTokens.subtextOf(context),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 6,
           ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppTokens.tint(accentColor, 0.14),
-            borderRadius: BorderRadius.circular(99),
+          leading: FoodArtworkAvatar(
+            foodName: item.foodName,
+            category: item.category,
+            size: 46,
+            borderRadius: 13,
           ),
-          child: Text(
-            item.remainingBadgeText,
+          title: Text(
+            item.foodName,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          subtitle: Text(
+            '${item.zoneType.label} • Hạn dự kiến: $dateStr',
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: accentColor,
+              fontSize: 12.5,
+              color: AppTokens.subtextOf(context),
+            ),
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppTokens.tint(accentColor, 0.14),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              item.remainingBadgeText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: accentColor,
+              ),
             ),
           ),
         ),
