@@ -42,6 +42,7 @@ REAL_FOOD_DATA = [
                             "Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt "
                             "(không rửa lại bằng nước lã nếu chưa nấu ngay)."
                         ),
+                        why_note="Nước và máu thừa tạo môi trường ẩm, làm vi khuẩn phát triển nhanh hơn.",
                         image_url="https://images.unsplash.com/photo-1588168333986-5078d3ae3976?w=600",
                         substitutes=[
                             schemas.MaterialSubstitute(
@@ -59,6 +60,7 @@ REAL_FOOD_DATA = [
                             "Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh "
                             "có nắp đậy kín khí."
                         ),
+                        why_note="Bao kín hạn chế oxy, hút ẩm và ngăn nhiễm khuẩn chéo trong tủ lạnh.",
                         image_url="https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=600",
                         substitutes=[
                             schemas.MaterialSubstitute(
@@ -83,6 +85,7 @@ REAL_FOOD_DATA = [
                             "Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) "
                             "và tách riêng khỏi rau ăn sống."
                         ),
+                        why_note="Ngăn dưới cùng tránh nước thịt rơi xuống rau và mức nhiệt thường ổn định.",
                     ),
                 ],
             ),
@@ -157,6 +160,7 @@ REAL_FOOD_DATA = [
                             "Nhặt bỏ lá vàng, lá sâu nhưng tuyệt đối KHÔNG rửa rau trước khi cho vào tủ lạnh "
                             "để tránh đọng nước gây úng."
                         ),
+                        why_note="Độ ẩm dính trên lá thúc đẩy nấm mốc và làm rau nhanh nhớt, thối.",
                         image_url="https://images.unsplash.com/photo-1518843875459-f738682238a6?w=600",
                     ),
                     schemas.PreservationStep(
@@ -165,6 +169,7 @@ REAL_FOOD_DATA = [
                             "Dùng giấy báo hoặc khăn giấy khô quấn quanh bó rau để hút ẩm dư thừa, "
                             "sau đó cho vào túi nilon đục vài lỗ thoáng khí."
                         ),
+                        why_note="Giấy hút ẩm, còn lỗ thoáng khí giúp rau không ẩm nhưng vẫn không héo.",
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="giấy báo",
@@ -222,6 +227,7 @@ REAL_FOOD_DATA = [
                             "Cắt bỏ phần cuống lá xanh sát đầu củ vì phần cuống sẽ hút ngược độ ẩm "
                             "làm củ nhanh mềm héo."
                         ),
+                        why_note="Cuống lá tiếp tục hút nước từ củ, nên cắt cuống giúp cà rốt giữ độ giòn lâu.",
                         image_url="https://images.unsplash.com/photo-1447175008436-054170c2e979?w=600",
                     ),
                     schemas.PreservationStep(
@@ -230,6 +236,7 @@ REAL_FOOD_DATA = [
                             "Lau sạch đất bám bằng khăn khô (không rửa nước), bọc từng củ bằng giấy ăn "
                             "rồi cho vào túi zip để ngăn mát."
                         ),
+                        why_note="Rửa nước trước khi cất giữ dư ẩm, còn giấy ăn sẽ hấp thụ độ ẩm dư.",
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khăn khô",
@@ -319,6 +326,7 @@ REAL_FOOD_DATA = [
                             "Không rửa trứng bằng nước trước khi cất vì sẽ làm mất lớp màng bảo vệ tự nhiên "
                             "chống vi khuẩn trên vỏ trứng."
                         ),
+                        why_note="Lớp cuticle trên vỏ là hàng rào tự nhiên ngăn vi khuẩn xâm nhập bên trong.",
                         image_url="https://images.unsplash.com/photo-1506976785307-8732e854ad03?w=600",
                     ),
                     schemas.PreservationStep(
@@ -327,6 +335,7 @@ REAL_FOOD_DATA = [
                             "Xếp trứng vào khay sao cho ĐẦU TO HƯỚNG LÊN TRÊN, đầu nhọn hướng xuống dưới "
                             "để giữ túi khí ổn định."
                         ),
+                        why_note="Túi khí nằm ở đầu to; giữ hướng này hạn chế rung lắc và giảm loãng lòng đỏ.",
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khay",
@@ -343,6 +352,7 @@ REAL_FOOD_DATA = [
                             "Đặt khay trứng ở kệ giữa bên trong ngăn mát thay vì cánh cửa tủ "
                             "để tránh sốc nhiệt khi đóng mở."
                         ),
+                        why_note="Nhiệt độ kệ giữa ổn định hơn cánh cửa, hạn chế thay đổi làm trứng kém tươi.",
                     ),
                 ],
             ),
@@ -376,6 +386,7 @@ REAL_FOOD_DATA = [
                             "Dùng khăn giấy thấm khô bề mặt miếng cá, bọc kín bằng màng bọc thực phẩm "
                             "để tránh ám mùi sang thực phẩm khác."
                         ),
+                        why_note="Bề mặt khô và bao kín làm chậm vi khuẩn, đồng thời giữ mùi cá không lan.",
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khăn giấy",
@@ -398,6 +409,7 @@ REAL_FOOD_DATA = [
                             "Đặt hộp cá lên trên một khay đá viên nhỏ bên trong ngăn mát "
                             "để giữ nhiệt độ luôn sát 0°C."
                         ),
+                        why_note="Cá là thịt mềm, dễ hỏng; duy trì quanh 0°C làm chậm hư hỏng đáng kể.",
                         substitutes=[
                             schemas.MaterialSubstitute(
                                 material="khay đá viên",
@@ -478,16 +490,20 @@ def _backfill_seed_data(db: Session) -> None:
             method_changed = False
             for stored_step in stored_steps:
                 source_step = source_steps.get(stored_step.get("step_number"))
-                if (
-                    source_step is None
-                    or stored_step.get("substitutes")
-                    or not source_step.substitutes
-                ):
+                if source_step is None:
                     continue
-                stored_step["substitutes"] = [
-                    substitute.model_dump() for substitute in source_step.substitutes
-                ]
-                method_changed = True
+                if not stored_step.get("substitutes") and source_step.substitutes:
+                    stored_step["substitutes"] = [
+                        substitute.model_dump()
+                        for substitute in source_step.substitutes
+                    ]
+                    method_changed = True
+                if (
+                    source_step.why_note
+                    and stored_step.get("why_note") != source_step.why_note
+                ):
+                    stored_step["why_note"] = source_step.why_note
+                    method_changed = True
 
             if method_changed:
                 method.steps_json = json.dumps(stored_steps, ensure_ascii=False)

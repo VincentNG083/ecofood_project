@@ -23,6 +23,7 @@ class PreservationStep(BaseModel):
     instruction: str
     image_url: Optional[str] = None
     video_url: Optional[str] = None
+    why_note: Optional[str] = Field(default=None, max_length=160)
     substitutes: List[MaterialSubstitute] = Field(default_factory=list)
 
 class PreservationMethodBase(BaseModel):

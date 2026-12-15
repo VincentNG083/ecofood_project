@@ -603,6 +603,40 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
               ),
             ],
           ),
+          if (step.whyNote != null && step.whyNote!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTokens.tint(AppTokens.primary, 0.08),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.lightbulb_outline_rounded,
+                    size: 16,
+                    color: AppTokens.primary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      step.whyNote!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: isCompleted
+                            ? AppTokens.subtextOf(context)
+                            : AppTokens.textOf(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (step.imageUrl != null && step.imageUrl!.isNotEmpty) ...[
             const SizedBox(height: 10),
             ClipRRect(

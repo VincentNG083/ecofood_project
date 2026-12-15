@@ -25,6 +25,7 @@ class PreservationStep {
   final String instruction;
   final String? imageUrl;
   final String? videoUrl;
+  final String? whyNote;
   final List<MaterialSubstitute> substitutes;
 
   const PreservationStep({
@@ -32,6 +33,7 @@ class PreservationStep {
     required this.instruction,
     this.imageUrl,
     this.videoUrl,
+    this.whyNote,
     this.substitutes = const [],
   });
 
@@ -42,6 +44,7 @@ class PreservationStep {
       instruction: (json['instruction'] ?? '').toString(),
       imageUrl: json['image_url']?.toString(),
       videoUrl: json['video_url']?.toString(),
+      whyNote: json['why_note']?.toString(),
       substitutes: rawSubstitutes
           .map(
             (item) => MaterialSubstitute.fromJson(item as Map<String, dynamic>),
@@ -55,6 +58,7 @@ class PreservationStep {
     'instruction': instruction,
     'image_url': imageUrl,
     'video_url': videoUrl,
+    'why_note': whyNote,
     'substitutes': substitutes.map((e) => e.toJson()).toList(),
   };
 }

@@ -156,7 +156,13 @@ void main() {
       storageZone: 'Ngăn mát',
       shelfLifeText: '2 - 3 ngày',
       isDefault: true,
-      steps: [PreservationStep(stepNumber: 1, instruction: 'Cho vào hộp sạch')],
+      steps: [
+        PreservationStep(
+          stepNumber: 1,
+          instruction: 'Cho vào hộp sạch',
+          whyNote: 'Bao kín hạn chế oxy và vi khuẩn làm thực phẩm hỏng.',
+        ),
+      ],
     );
     const food = FoodGuide(
       id: 1,
@@ -188,6 +194,7 @@ void main() {
     await tester.tap(find.text('Mở món'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Bao kín hạn chế oxy và vi khuẩn làm thực phẩm hỏng.'), findsOneWidget);
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);

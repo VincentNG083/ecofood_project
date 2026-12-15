@@ -368,10 +368,14 @@ class FoodApiService extends ChangeNotifier {
               stepNumber: 1,
               instruction:
                   'Làm sạch sơ bộ và thấm khô bề mặt thực phẩm bằng khăn giấy.',
+              whyNote:
+                  'Bề mặt khô hạn chế vi khuẩn phát triển và giúp thực phẩm giữ tươi lâu hơn.',
             ),
             PreservationStep(
               stepNumber: 2,
               instruction: 'Cho vào hộp kín hoặc túi zip ép bớt không khí trước khi đặt vào ngăn mát.',
+              whyNote:
+                  'Bao kín ngăn oxy, hơi ẩm và nhiễm khuẩn chéo làm thực phẩm hỏng.',
             ),
           ],
         ),
@@ -952,6 +956,7 @@ class FoodApiService extends ChangeNotifier {
               PreservationStep(
                 stepNumber: 1,
                 instruction: 'Dùng khăn giấy sạch thấm khô hoàn toàn nước và máu thừa trên bề mặt miếng thịt (không rửa lại bằng nước lã nếu chưa nấu ngay).',
+                whyNote: 'Nước và máu thừa tạo môi trường ẩm, làm vi khuẩn phát triển nhanh hơn.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'khăn giấy sạch',
@@ -965,6 +970,7 @@ class FoodApiService extends ChangeNotifier {
               PreservationStep(
                 stepNumber: 2,
                 instruction: 'Quấn kín miếng thịt bằng 2 lớp màng bọc thực phẩm hoặc đặt vào hộp thủy tinh có nắp đậy kín khí.',
+                whyNote: 'Bao kín hạn chế oxy, hút ẩm và ngăn nhiễm khuẩn chéo trong tủ lạnh.',
                 substitutes: [
                   MaterialSubstitute(
                     material: 'màng bọc thực phẩm',
@@ -985,6 +991,7 @@ class FoodApiService extends ChangeNotifier {
               PreservationStep(
                 stepNumber: 3,
                 instruction: 'Đặt ở ngăn dưới cùng của ngăn mát (nơi có nhiệt độ lạnh sâu nhất) và tách riêng khỏi rau ăn sống.',
+                whyNote: 'Ngăn dưới cùng tránh nước thịt rơi xuống rau và mức nhiệt thường ổn định.',
               ),
             ],
           ),
